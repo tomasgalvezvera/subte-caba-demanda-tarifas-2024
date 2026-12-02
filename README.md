@@ -1,5 +1,4 @@
-[README MOLINETES 2024.md](https://github.com/user-attachments/files/35053959/README.MOLINETES.2024.md)
-
+[README.md](https://github.com/user-attachments/files/35747096/README.md)
 # Demanda del subte de CABA y cambios de tarifa, 2024
 
 Trabajo práctico de preparación, análisis y visualización de datos sobre los molinetes del subte de la Ciudad de Buenos Aires durante 2024.
@@ -10,17 +9,40 @@ Trabajo práctico de preparación, análisis y visualización de datos sobre los
 
 ---
 
-## Organización del trabajo
+## Resultados principales
 
-El trabajo se divide en tres etapas:
+- Entre la tarifa 3 y la tarifa 6, el boleto subió **506 %** y los pasajeros pagos en días hábiles bajaron cerca de **10 %**.
+- El análisis es **descriptivo** y cubre un solo año: describe lo que pasó, **no prueba que el precio sea la causa** de la caída.
+- Informe completo: [`informe/Informe_Final.pdf`](informe/Informe_Final.pdf)
+
+---
+
+## Organización del trabajo
 
 | Etapa | Qué se hace | Herramienta | Estado |
 |---|---|---|---|
-| 1. Limpieza y curaduría | Carga y unión de los 24 archivos, control de calidad, estandarización de estaciones, conversión de fechas, variables derivadas y marcado de días anómalos. Produce `molinetes_2024.csv`, la base lista para analizar. | Python (Google Colab) | Finalizada |
-| 2. Análisis | Demanda por franja horaria y hora pico, promedio de interacciones por día, comparación antes y después de cada cambio de tarifa. Parte de `molinetes_2024.csv`. | R | Pendiente |
-| 3. Informe final | Integra la metodología, los hallazgos del análisis y las conclusiones. | A definir | Pendiente |
+| 1. Limpieza y curaduría | Carga y unión de los 24 archivos, control de calidad, estandarización de estaciones, conversión de fechas, variables derivadas y marcado de días anómalos. Produce `molinetes_2024.csv`. | Python (Google Colab) | Finalizada |
+| 2. Análisis | Demanda por franja horaria y hora pico, promedio de interacciones por día, comparación entre etapas tarifarias. Trabaja sobre la base agregada por hora y estación (579.277 filas). | R / Quarto | Finalizada |
+| 3. Informe final | Metodología, hallazgos y conclusiones. | Quarto → PDF | Finalizada |
 
 El CSV exportado en la etapa 1 es el punto de unión entre la limpieza y el análisis.
+
+---
+
+## Estructura del repositorio
+
+> Ajustá los nombres a tu carpeta real.
+
+```
+├── informe/       # Informe_Final.pdf y su fuente (.qmd)
+├── notebooks/     # Código de limpieza y curaduría (Python)
+├── scripts/       # Scripts de análisis (R / Quarto)
+├── anexos/        # Anexos del informe
+├── fuentes/       # Fuentes de todos los datos utilizados
+├── figuras/       # Gráficos generados
+├── LICENSE
+└── README.md
+```
 
 ---
 
@@ -33,7 +55,7 @@ El CSV exportado en la etapa 1 es el punto de unión entre la limpieza y el aná
 - **Licencia de los datos:** CC-BY-2.5-AR.
 - **Tamaño:** 24 archivos CSV mensuales (grupos de líneas ABC y DEH), 11.440.440 filas y 10 columnas antes de la limpieza.
 
-> Los datos no se incluyen en este repositorio por su tamaño. Para reproducir el trabajo, descargar `molinetes_2024.zip` desde la fuente y seguir el notebook.
+> Los datos originales de molinetes no se incluyen en este repositorio por su tamaño. Para reproducir el trabajo, descargar `molinetes_2024.zip` desde la fuente y seguir los pasos de más abajo. El detalle de todas las fuentes de datos utilizadas está en [`fuentes/`](fuentes/) y los anexos del informe en [`anexos/`](anexos/).
 
 ### Variables originales
 
@@ -86,12 +108,20 @@ El CSV exportado en la etapa 1 es el punto de unión entre la limpieza y el aná
 
 ## Cómo reproducirlo
 
-1. Descargar `molinetes_2024.zip` desde la fuente.
-2. **Etapa 1:** abrir el notebook en Google Colab y ejecutarlo completo (la lectura de los 24 archivos tarda unos 4 minutos). Genera `molinetes_2024.csv`.
-3. **Etapa 2:** analisis en R Studio ( en proceso )
+1. Descargar `molinetes_2024.zip` desde la [fuente](https://data.buenosaires.gob.ar/dataset/subte-viajes-molinetes).
+2. **Etapa 1 (Python):** abrir `notebooks/<nombre-del-notebook>.ipynb` en Google Colab, subir el ZIP y ejecutarlo completo (la lectura de los 24 archivos tarda unos 4 minutos). Genera `molinetes_2024.csv`.
+3. **Etapa 2 (R / Quarto):** abrir `scripts/<nombre-del-script>` en RStudio, apuntar la ruta al CSV generado y ejecutar. Paquetes necesarios: `<completar: por ejemplo tidyverse, lubridate, ggplot2>`.
+4. **Etapa 3 (informe):** renderizar `informe/<nombre>.qmd` con Quarto para obtener `Informe_Final.pdf`.
+
+---
+
+## Licencia
+
+- **Código y documentación:** MIT (agregar el archivo `LICENSE`).
+- **Datos originales:** CC-BY-2.5-AR, según el Portal de Datos Abiertos de la Ciudad de Buenos Aires.
 
 ---
 
 ## Autor
 
-Tomás Galvez Vera - [GitHub](https://github.com/tomasgalvezvera) - [LinkedIn](https://linkedin.com/in/tomasggalvezvera)
+Tomás Gabriel Gálvez Vera - [GitHub](https://github.com/tomasgalvezvera) - [LinkedIn](https://linkedin.com/in/tomasggalvezvera)
