@@ -1,15 +1,13 @@
-[README.md](https://github.com/user-attachments/files/35748351/README.md)
+[README (3).md](https://github.com/user-attachments/files/35751926/README.3.md)
 # Demanda del subte de CABA y cambios de tarifa, 2024
 
 Trabajo Final de preparación, análisis y visualización de datos sobre los molinetes del subte de la Ciudad de Buenos Aires durante 2024.
 
-**Objetivos del análisis**
+## Objetivos del análisis
+
 - Medir la demanda del subte en 2024 considerando los cambios de tarifa (5 de enero, 4 de febrero, 17 de mayo, 1° de junio y 1° de octubre).
 - Calcular el promedio de interacciones por día en hora pico.
-
-**Publicación de los datos y archivos:** [Zenodo Sandbox](https://sandbox.zenodo.org/records/653090) (DOI reservado: `10.5072/zenodo.653090`).
-
----
+- Publicación de los datos y archivos: [Zenodo Sandbox](https://sandbox.zenodo.org/records/653090) (DOI reservado: 10.5072/zenodo.653090).
 
 ## Preguntas de investigación
 
@@ -21,16 +19,15 @@ Trabajo Final de preparación, análisis y visualización de datos sobre los mol
 
 Los pasajeros con franquicia (`pax_franq`) quedan fuera del análisis principal por priorización; la variable se conserva en la base curada.
 
----
-
 ## Resultados principales
 
-- Entre la tarifa 3 y la tarifa 6, el boleto subió **506 %** y los pasajeros pagos en días hábiles bajaron cerca de **10 %**.
-- El análisis es **descriptivo** y cubre un solo año: describe lo que pasó, **no prueba que el precio sea la causa** de la caída.
-- Informe completo: [`informe/Informe_Final.pdf`](informe/Informe_Final.pdf)
-- Anexo con figuras y detalle metodológico: [`anexos/Anexo.pdf`](anexos/Anexo.pdf)
+- Entre la tarifa 3 y la tarifa 6, el boleto subió 506 % y los pasajeros pagos en días hábiles bajaron cerca de 10 %.
+- El análisis es descriptivo y cubre un solo año: describe lo que pasó, no prueba que el precio sea la causa de la caída.
 
----
+**Documentos:**
+
+- Informe completo: [informe/Informe_Final.pdf](informe/Informe_Final.pdf)
+- Anexo con figuras y detalle metodológico: [Anexo/Anexo-1.pdf](Anexo/Anexo-1.pdf)
 
 ## Organización del trabajo
 
@@ -42,26 +39,29 @@ Los pasajeros con franquicia (`pax_franq`) quedan fuera del análisis principal 
 
 El CSV exportado en la etapa 1 es el punto de unión entre la limpieza y el análisis.
 
----
-
 ## Estructura del repositorio
 
-```
+```text
+├── Anexo/
+│   ├── Anexo-1.pdf
+│   ├── Anexo.qmd
+│   └── Leeme.md
+├── Dataset/
+│   ├── molinetes_2024_original.zip   # 24 CSV originales
+│   ├── molinetes_2024_limpio.zip     # base curada (contiene el CSV)
+│   └── Leeme.md
+├── Script/
+│   ├── curacion_datos.py             # Etapa 1: limpieza y curaduría (Python)
+│   ├── Analisis_Molinetes.qmd        # Etapa 2: análisis (R / Quarto)
+│   └── Leeme.md
 ├── informe/
-│   └── Informe_Final.pdf
-├── anexos/
-│   ├── Anexo.pdf
-│   └── Anexo.qmd
-├── scripts/
-│   ├── curacion_datos.py        # Etapa 1: limpieza y curaduría (Python)
-│   └── Analisis_Molinetes.qmd   # Etapa 2: análisis (R / Quarto)
+│   ├── Informe_Final.pdf
+│   └── README.pdf                    # README del depósito de Zenodo
 ├── LICENSE
 └── README.md
 ```
 
-Los datos (`molinetes_2024_original.zip` y `molinetes_2024_limpio.csv`) están publicados en Zenodo y no se incluyen en el repositorio por su tamaño.
-
----
+Los datos también están publicados en [Zenodo Sandbox](https://sandbox.zenodo.org/records/653090). En este repositorio se incluyen comprimidos en la carpeta [Dataset/](Dataset/).
 
 ## Datos
 
@@ -72,16 +72,14 @@ Los datos (`molinetes_2024_original.zip` y `molinetes_2024_limpio.csv`) están p
 - **Licencia de los datos:** CC-BY-2.5-AR.
 - **Tamaño:** 24 archivos CSV mensuales (grupos de líneas ABC y DEH), 11.440.440 filas y 10 columnas antes de la limpieza.
 
-### Archivos de datos (Zenodo)
+### Archivos de datos
 
 | Archivo | Tamaño | Descripción |
 |---|---|---|
-| `molinetes_2024_original.zip` | 78,5 MB | Los 24 CSV originales, tal como se descargaron de la fuente. |
-| `molinetes_2024_limpio.csv` | 34,5 MB | Base resultante de la etapa 1 (579.277 filas y 11 columnas), usada en el análisis. |
+| [`Dataset/molinetes_2024_original.zip`](Dataset/molinetes_2024_original.zip) | 78,5 MB | Los 24 CSV originales, tal como se descargaron de la fuente. |
+| [`Dataset/molinetes_2024_limpio.zip`](Dataset/molinetes_2024_limpio.zip) | — | Contiene `molinetes_2024_limpio.csv` (34,5 MB sin comprimir): base resultante de la etapa 1 (579.277 filas y 11 columnas), usada en el análisis. |
 
-Descarga: [sandbox.zenodo.org/records/653090](https://sandbox.zenodo.org/records/653090)
-
-> Los datos no se incluyen en este repositorio por su tamaño. Para reproducir el trabajo, descargarlos desde Zenodo (o el ZIP original desde la fuente) y seguir los pasos de más abajo.
+Los mismos archivos están en Zenodo: [sandbox.zenodo.org/records/653090](https://sandbox.zenodo.org/records/653090). Para reproducir el trabajo, seguir los pasos de más abajo.
 
 ### Variables originales
 
@@ -105,8 +103,8 @@ Cada fila representa los pasajeros de una estación, en una hora y fecha determi
 |---|---|
 | `id` | Identificador correlativo de cada fila agregada |
 | `fecha` | Fecha del registro (aaaa-mm-dd) |
-| `hora` | Hora de inicio del tramo, exportada como texto `HH:00` |
-| `linea` | Línea de subte (`LineaA`, `LineaB`, `LineaC`, `LineaD`, `LineaE`, `LineaH`) |
+| `hora` | Hora de inicio del tramo, exportada como texto HH:00 |
+| `linea` | Línea de subte (LineaA, LineaB, LineaC, LineaD, LineaE, LineaH) |
 | `estacion` | Estación estandarizada (91 estaciones únicas) |
 | `pax_pagos`, `pax_pases_pagos`, `pax_franq`, `pax_total` | Suma por hora de cada tipo de pasaje |
 | `pax_sin_franq` | `pax_pagos` + `pax_pases_pagos` (equivale a `pax_total` − `pax_franq`) |
@@ -121,9 +119,7 @@ Cada fila representa los pasajeros de una estación, en una hora y fecha determi
 | `tarifa` | Etapa tarifaria vigente en la fecha (tarifa 1 a tarifa 6) |
 | `precio` | Valor nominal de la tarifa plena con SUBE registrada vigente en la fecha |
 
----
-
-## Cronograma de tarifas utilizado
+### Cronograma de tarifas utilizado
 
 Tarifa plena con SUBE registrada. Valores nominales, sin deflactar.
 
@@ -136,36 +132,30 @@ Tarifa plena con SUBE registrada. Valores nominales, sin deflactar.
 | tarifa 5 (Tramo B) | Desde el 1° de junio de 2024 | $650 |
 | tarifa 6 (Tramo C) | Desde el 1° de octubre de 2024 | $757 |
 
-El detalle de las normas y notas de prensa consultadas está en el anexo y en el README de Zenodo.
-
----
+El detalle de las normas y notas de prensa consultadas está en el [anexo](Anexo/Anexo-1.pdf) y en el [README del depósito de Zenodo](informe/README.pdf).
 
 ## Proceso de limpieza
 
-1. **Carga:** se descomprime el ZIP, se lee cada CSV (detectando codificación, BOM y separador), se normalizan los nombres de columnas y se unen los 24 archivos. Se controla que las filas del resultado sean la suma de las filas de cada archivo.
-2. **Duplicados:** se eliminaron 3 duplicados exactos (6 filas involucradas, contando original y copia), menos del 0,01 % de la base.
-3. **Valores faltantes:** solo `molinete` tiene vacíos (158.033 registros, aprox. 1,4 %). No se imputaron; la variable se descarta al agregar por estación y hora.
-4. **Estandarización de estaciones:**
-   - Se quitaron espacios sobrantes (`Saenz Peña `).
-   - Las estaciones de combinación con sufijo de línea con punto (`Callao.B`, `Pueyrredon.D`, `Retiro.C`) pasan a nombre con espacio (`Callao B`). Se mantienen separadas por línea.
-   - `Retiro E` y `Retiro.E` se unifican; `Independencia.H`, registrada dentro de la línea E, se unifica con `Independencia E`.
-   - Abreviaturas y mayúsculas: `Pza. de los Virreyes` pasa a `Plaza de los Virreyes`, `Leandro N. Alem` a `Leandro N Alem` y `9 de julio` a `9 de Julio`.
-   - Control: ninguna estación aparece en más de una línea. Resultado: 91 estaciones únicas.
-5. **Fechas:** parseo explícito con formato `%d/%m/%Y` y verificación de los días con registros.
-6. **Agregación horaria:** se pasa de tramos de 15 minutos por molinete a una fila por fecha, hora, línea, estación y `dia_anomalo`, sumando pasajeros. Reduce la base de 11,4 millones a 579.277 filas, a costa de perder el detalle por molinete y por tramo. El script controla que no se pierda ningún pasajero.
+- **Carga:** se descomprime el ZIP, se lee cada CSV (detectando codificación, BOM y separador), se normalizan los nombres de columnas y se unen los 24 archivos. Se controla que las filas del resultado sean la suma de las filas de cada archivo.
+- **Duplicados:** se eliminaron 3 duplicados exactos (6 filas involucradas, contando original y copia), menos del 0,01 % de la base.
+- **Valores faltantes:** solo `molinete` tiene vacíos (158.033 registros, aprox. 1,4 %). No se imputaron; la variable se descarta al agregar por estación y hora.
+- **Estandarización de estaciones:**
+  - Se quitaron espacios sobrantes (`Saenz Peña `).
+  - Las estaciones de combinación con sufijo de línea con punto (`Callao.B`, `Pueyrredon.D`, `Retiro.C`) pasan a nombre con espacio (`Callao B`). Se mantienen separadas por línea.
+  - `Retiro E` y `Retiro.E` se unifican; `Independencia.H`, registrada dentro de la línea E, se unifica con `Independencia E`.
+  - Abreviaturas y mayúsculas: `Pza. de los Virreyes` pasa a `Plaza de los Virreyes`, `Leandro N. Alem` a `Leandro N Alem` y `9 de julio` a `9 de Julio`.
+  - Control: ninguna estación aparece en más de una línea. Resultado: 91 estaciones únicas.
+- **Fechas:** parseo explícito con formato `%d/%m/%Y` y verificación de los días con registros.
+- **Agregación horaria:** se pasa de tramos de 15 minutos por molinete a una fila por fecha, hora, línea, estación y `dia_anomalo`, sumando pasajeros. Reduce la base de 11,4 millones a 579.277 filas, a costa de perder el detalle por molinete y por tramo. El script controla que no se pierda ningún pasajero.
 
----
+### Días con registros anómalos
 
-## Días con registros anómalos
-
-- **9/05/2024 y 30/10/2024: sin registros.** Son paros totales de subte (paro general de la CGT y paro de la Mesa Nacional del Transporte). La base tiene **364 días** y no 366.
-- **31/10/2024: registros anormalmente bajos.** Tiene 7.072 filas (el promedio diario es de unas 31.400) y 38.772 pasajeros. Hay datos en todas las horas y líneas, pero sin picos de mañana ni de tarde, y nueve estaciones no tienen ninguna fila ese día. **Causa no determinada.** La fecha queda marcada con `dia_anomalo = 1` y se excluye de los promedios por día y de hora pico.
-
----
+- **9/05/2024 y 30/10/2024:** sin registros. Son paros totales de subte (paro general de la CGT y paro de la Mesa Nacional del Transporte). La base tiene 364 días y no 366.
+- **31/10/2024:** registros anormalmente bajos. Tiene 7.072 filas (el promedio diario es de unas 31.400) y 38.772 pasajeros. Hay datos en todas las horas y líneas, pero sin picos de mañana ni de tarde, y nueve estaciones no tienen ninguna fila ese día. Causa no determinada. La fecha queda marcada con `dia_anomalo = 1` y se excluye de los promedios por día y de hora pico.
 
 ## Limitaciones
 
-- **Un solo año:** vacaciones, feriados, paros y obras también pueden influir en la demanda. El dataset no incluye inflación, salarios ni otros factores, por lo que **no se puede atribuir causalidad al precio**.
+- **Un solo año:** vacaciones, feriados, paros y obras también pueden influir en la demanda. El dataset no incluye inflación, salarios ni otros factores, por lo que no se puede atribuir causalidad al precio.
 - **Comparación tarifa 3 vs. tarifa 6:** la tarifa 3 incluye el verano (febrero) y la tarifa 6, las fiestas y el cambio de molinetes (diciembre). La tarifa 4 duró unos 11 días hábiles y es solo indicativa.
 - **Estaciones cerradas por obras:** 17 estaciones (15 de la línea D, Facultad de Medicina y Pasteur) estuvieron sin pasajeros durante parte del año. Se compara cada una solo con sus días abiertos. Si los cierres se contaran como cero, la caída entre la tarifa 3 y la 6 se vería de cerca de 4 % en lugar de 10 %.
 - **Estaciones chicas:** sus porcentajes son inestables, porque un cambio pequeño en pasajeros pesa mucho.
@@ -174,37 +164,29 @@ El detalle de las normas y notas de prensa consultadas está en el anexo y en el
 - **Inflación:** se usan los valores mensuales del IPC nacional redondeados a un decimal; el acumulado da 117,7 % frente al 117,8 % oficial.
 - **Qué cuentan los datos:** pasajeros registrados en molinetes, no personas únicas ni viajes completos.
 
----
-
 ## Cómo reproducirlo
 
-**Requisitos**
+### Requisitos
 
-- **Python** 3.12 (ejecutado en Google Colab), con `pandas` y módulos de la biblioteca estándar. La versión original del script usa `from google.colab import files`; para correrlo localmente hay que reemplazarlo por rutas locales.
-- **R** 4.6.1 y RStudio. Paquetes: `rio`, `tidyverse`, `scales`, `ggrepel`, `stringi`, `patchwork` y, solo si `hacer_mapas <- TRUE`, `osmdata`, `sf`, `maptiles`, `tidyterra` y `terra` (requiere internet la primera vez).
+- **Python 3.12** (ejecutado en Google Colab), con pandas y módulos de la biblioteca estándar. La versión original del script usa `from google.colab import files`; para correrlo localmente hay que reemplazarlo por rutas locales.
+- **R 4.6.1 y RStudio.** Paquetes: `rio`, `tidyverse`, `scales`, `ggrepel`, `stringi`, `patchwork` y, solo si `hacer_mapas <- TRUE`, `osmdata`, `sf`, `maptiles`, `tidyterra` y `terra` (requiere internet la primera vez).
 
-**Pasos**
+### Pasos
 
-1. Descargar `molinetes_2024_original.zip` desde [Zenodo](https://sandbox.zenodo.org/records/653090) (o el ZIP desde la [fuente](https://data.buenosaires.gob.ar/dataset/subte-viajes-molinetes), renombrándolo así) y ubicarlo en la carpeta del proyecto.
-2. **Etapa 1 (Python):** ejecutar `scripts/curacion_datos.py`. Genera `molinetes_2024_limpio.csv`. La lectura de los 24 archivos tarda unos 4 minutos. Si se prefiere no repetir la limpieza, el CSV ya limpio está en Zenodo.
-3. **Etapa 2 (R / Quarto):** abrir `scripts/Analisis_Molinetes.qmd` en RStudio, con `molinetes_2024_limpio.csv` en la misma carpeta, y renderizar. Para omitir la descarga y generación de mapas, configurar `hacer_mapas <- FALSE` en el chunk de preparación.
-4. **Anexo:** renderizar `anexos/Anexo.qmd` con Quarto para obtener `Anexo.pdf`. El informe final se publica directamente en PDF: [`informe/Informe_Final.pdf`](informe/Informe_Final.pdf).
-
----
+1. Descargar [`Dataset/molinetes_2024_original.zip`](Dataset/molinetes_2024_original.zip) (o el ZIP desde la fuente, renombrándolo así) y ubicarlo en la misma carpeta que el script.
+2. **Etapa 1 (Python):** ejecutar [`Script/curacion_datos.py`](Script/curacion_datos.py). Genera `molinetes_2024_limpio.csv`. La lectura de los 24 archivos tarda unos 4 minutos. Si se prefiere no repetir la limpieza, descomprimir [`Dataset/molinetes_2024_limpio.zip`](Dataset/molinetes_2024_limpio.zip) para obtener el CSV ya limpio.
+3. **Etapa 2 (R / Quarto):** abrir [`Script/Analisis_Molinetes.qmd`](Script/Analisis_Molinetes.qmd) en RStudio, con `molinetes_2024_limpio.csv` en la misma carpeta, y renderizar. Para omitir la descarga y generación de mapas, configurar `hacer_mapas <- FALSE` en el chunk de preparación.
+4. **Anexo:** renderizar [`Anexo/Anexo.qmd`](Anexo/Anexo.qmd) con Quarto para obtener el PDF. El informe final se publica directamente en PDF: [`informe/Informe_Final.pdf`](informe/Informe_Final.pdf).
 
 ## Licencia
 
-- **Código y documentación:** MIT (ver el archivo [`LICENSE`](LICENSE)).
+- **Código y documentación:** MIT (ver el archivo [LICENSE](LICENSE)).
 - **Datos curados y datos originales:** CC-BY-2.5-AR, la misma licencia del dataset original del Portal de Datos Abiertos de la Ciudad de Buenos Aires.
-
----
 
 ## Cita sugerida
 
-Gálvez Vera, T. G. (2026). *Subte de Buenos Aires – Viajes en molinetes 2024: versión curada*. Derivado de: SBASE / Gobierno de la Ciudad de Buenos Aires, *Subte – Viajes en molinetes*. https://data.buenosaires.gob.ar/dataset/subte-viajes-molinetes. DOI: 10.5072/zenodo.653090 (Zenodo Sandbox, reservado).
-
----
+Gálvez Vera, T. G. (2026). *Subte de Buenos Aires – Viajes en molinetes 2024: versión curada*. Derivado de: SBASE / Gobierno de la Ciudad de Buenos Aires, Subte – Viajes en molinetes. https://data.buenosaires.gob.ar/dataset/subte-viajes-molinetes. DOI: 10.5072/zenodo.653090 (Zenodo Sandbox, reservado).
 
 ## Autor
 
-Tomás Gabriel Gálvez Vera - [GitHub](https://github.com/tomasgalvezvera) - [LinkedIn](https://linkedin.com/in/tomasggalvezvera)
+Tomás Gabriel Gálvez Vera - [GitHub](https://github.com/tomasgalvezvera) - [LinkedIn](https://www.linkedin.com/in/tomasggalvezvera/)
