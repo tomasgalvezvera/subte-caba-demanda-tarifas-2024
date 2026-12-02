@@ -1,0 +1,1362 @@
+---
+title: "Viajes en molinetes del subte 2024: aumentos de tarifa y demanda"
+lang: es
+format: docx
+editor: visual
+execute:
+  echo: false
+  warning: false
+  message: false
+  fig-width: 8
+  fig-height: 5
+  fig-dpi: 300
+  fig-format: png
+---
+
+## Importación de librerías
+
+```{r}
+#| include: false
+library(rio)
+library(tidyverse)   # incluye lubridate, forcats, purrr, tibble
+library(scales)
+library(ggrepel)     # rótulos que no se pisan
+library(patchwork)   # figura de cabeceras (mapa + gráfico)
+library(stringi)     # nombres de estaciones sin tildes
+```
+
+## Importar
+
+```{r}
+library(rio)
+datos <- import("molinetes_2024_limpio.csv")
+```
+
+```{r}
+list.files()
+```
+
+# Introducción y decisiones metodológicas
+
+Este archivo cubre todos los pasos de la secuencia del análisis (ver README). El paso 0 (limpieza y unión de los datos) se hace en Python (`curacion_datos.py`).
+
+| Paso | Pregunta | Figuras |
+|------------------|----------------------------|--------------------------|
+| 1 | ¿Cuánto y cuándo subió el boleto? | Tabla 0, Figura 0 |
+| 2 | ¿Subió más que la inflación? | Tabla y figura de inflación |
+| 3 | ¿Cuánto cayó la demanda? (P1) | Tabla 1, serie semanal |
+| 4 | ¿Cuándo se perdió? (P2) | Variación pico/valle, diferencia por hora |
+| 5 | ¿Dónde se sintió más? | Por línea, histograma, mapa por estación, grandes/medianas/chicas, 10 estaciones más grandes, cabeceras |
+| 6 | ¿Cuánto se mueve la demanda por precio? | Demanda según el precio |
+| 7 | ¿Qué no se puede afirmar? | Limitaciones y líneas futuras |
+
+## Preguntas e hipótesis
+
+**Contexto (pasos 1 y 2):** ¿cuánto y cuándo subió el boleto, y subió más que la inflación?
+
+**Pregunta 1 (paso 3):** ¿cómo varió el promedio diario de pasajeros en hora pico (días hábiles) entre las etapas tarifarias de 2024? *Hipótesis:* disminuye de forma gradual a medida que se acumulan los aumentos.
+
+**Pregunta 2 (paso 4):** ¿esa variación fue distinta en hora pico que en el valle? *Hipótesis:* el valle cae más que el pico.
+
+**Pregunta 3 (paso 5):** ¿dónde se sintió más la caída? Se mira en porcentaje (qué estación perdió mayor parte de su demanda) y en pasajeros (qué estación aportó más a la pérdida total de la red). *Hipótesis:* las estaciones más grandes concentran la mayor parte de la pérdida en pasajeros.
+
+**Pregunta 4 (paso 6):** ¿cuánto se mueve la demanda frente al precio, en las cuatro etapas tarifarias? *Hipótesis:* la demanda cae mucho menos, en porcentaje, de lo que sube la tarifa.
+
+## Decisiones metodológicas
+
+- Se usan los pasajeros pagos (`pax_pagos`): son el 93,9 % del total y el resto queda afuera.
+- Precio: se usa la tarifa plena (1 a 20 viajes por mes, con SUBE registrada). No se consideran los descuentos por frecuencia ni la tarifa sin SUBE registrada.
+- Los pasajeros con franquicia (`pax_franq`) quedan fuera del análisis por prioridades: se eligieron preguntas con mayor potencial.
+- Se comparan las tarifas 3 a 6. La tarifa 1 tiene 3 días hábiles y la tarifa 2 cae en enero, con demanda de vacaciones.
+- Tarifa 4\*: dura unos 11 días hábiles (del 17 al 31/5), así que su promedio es menos sólido. Se conserva en los datos y en la Tabla 0, pero se la trata como indicativa: los titulares comparan la tarifa 3 con la 6, con la 5 como punto intermedio. Donde aparece, va marcada con asterisco.
+- Día hábil: lunes a viernes, sin feriados, sin 24/12 ni 31/12, y sin el día anómalo (31/10).
+- Hora pico: 6:00 a 9:59 y 16:00 a 19:59. Valle: 10:00 a 15:59.
+- Pico y valle tienen distinta cantidad de horas, por eso en la Etapa 2 se compara con un índice (tarifa 3 = 100).
+- Colores: paleta común, definida en el chunk de paquetes y base (pico = violeta, valle = durazno; en las diferencias, perdió = rosa y ganó = verde agua; gris azul para referencias y amarillo para énfasis). Cada tema tiene además su propio fondo de figura (tarifas = celeste, cuánto y cuándo cayó = lavanda, dónde = menta, precio = durazno, anexos = gris), definido en `fondos`. En la diferencia por hora, además, el área de trazado es blanca y con borde, con las franjas pico y valle adentro.
+- Comparativa de grandes estaciones: las 10 con más demanda en la tarifa 3, (incluidas las estaciones con obras, cada una en sus días abiertos). Se suman las líneas que pasan por una misma estación (combinaciones).
+
+<!-- ===== Preparación de datos ===== -->
+
+```{r}
+#| include: false
+# Interruptor de los mapas (paso 5: mapa por estación y cabeceras).
+# Con FALSE se saltean todos sus chunks y el resto se renderiza igual.
+hacer_mapas <- TRUE
+
+# Archivos de mapas: se descargan una sola vez y quedan guardados en la carpeta.
+# Si no están y no hay internet, los mapas se omiten solos y el resto se renderiza igual.
+archivos_mapa <- c("subte_estaciones.rds", "subte_rutas.rds", "fondo_urbano.tif")
+hay_internet  <- tryCatch(curl::has_internet(), error = function(e) FALSE)
+if (hacer_mapas && !hay_internet && !all(file.exists(archivos_mapa))) {
+  hacer_mapas <- FALSE
+}
+```
+
+<!-- # Preparación de datos -->
+
+<!-- ## Paquetes y base -->
+
+```{r}
+# Paleta común del informe. Se define acá una sola vez; si hay que cambiar un color, se cambia solo acá.
+# Significado fijo en todas las figuras: violeta = pico, durazno = valle, rosa = perdió, verde = ganó,
+# gris azul = referencia u otros, amarillo = énfasis. "tinta" es un gris azul oscuro para líneas y puntos neutros.
+pal <- c(violeta  = "#9A74A6",
+         durazno  = "#F2B38E",
+         verde    = "#78C6C1",
+         rosa     = "#F5959F",
+         grisazul = "#A6B7C5",
+         amarillo = "#F5D370",
+         tinta    = "#3B4A5A",
+         gris     = "#E3E3E3")
+
+# Hora pico y valle
+colores_grupo <- c("Pico" = pal[["violeta"]], "Valle" = pal[["durazno"]])
+
+# Horas, estaciones o zonas que perdieron o ganaron pasajeros
+colores_signo <- c("Perdió" = pal[["rosa"]], "Ganó" = pal[["verde"]])
+
+# Franjas de fondo de las etapas tarifarias (se usan con alpha)
+colores_tarifa <- c("tarifa 1" = pal[["grisazul"]], "tarifa 2" = pal[["gris"]],
+                    "tarifa 3" = pal[["grisazul"]], "tarifa 4" = pal[["gris"]],
+                    "tarifa 5" = pal[["grisazul"]], "tarifa 6" = pal[["gris"]])
+
+# Colores oficiales de cada línea de subte (mapas y curva de demanda por precio)
+colores_subte <- c("A" = "#00AEEF", "B" = "#EE3124", "C" = "#0067B1",
+                   "D" = "#008066", "E" = "#7F3F98", "H" = "#FFD100")
+fmt_pct <- label_number(accuracy = 0.1, suffix = " %", decimal.mark = ",",
+                        style_negative = "minus")
+
+# Fondo de las figuras según el tema del paso: cada tema tiene su color (se cambia solo acá).
+fondos <- c(tarifas = "#D9ECF7",   # pasos 1 y 2: tarifas e inflación (celeste)
+            demanda = "#E8DDF3",   # pasos 3 y 4: cuánto y cuándo cayó la demanda (lavanda)
+            donde   = "#D6F0E4",   # paso 5: dónde se sintió (menta)
+            precio  = "#FDE4D0",   # paso 6: demanda según el precio (durazno claro)
+            anexo   = "#EDEDED")   # anexos y controles (gris)
+tema_actual <- "anexo"             # cada paso lo cambia en su primer chunk
+fondo_tema  <- function() theme(plot.background = element_rect(fill = fondos[[tema_actual]], colour = NA))
+theme_minimal <- function(...) ggplot2::theme_minimal(...) + fondo_tema()
+theme_void    <- function(...) ggplot2::theme_void(...) + fondo_tema()
+
+```
+
+<!-- ## Variables nuevas: franja, tarifa y precio -->
+
+<!-- Las fechas y los precios de las tarifas están en una sola tabla. Si hay que corregir alguno, se cambia solo acá. -->
+
+```{r}
+tarifas <- tribble(
+  ~tarifa,    ~inicio,       ~precio,
+  "tarifa 1", "2024-01-01",  80,
+  "tarifa 2", "2024-01-05",  110,
+  "tarifa 3", "2024-02-04",  125,
+  "tarifa 4", "2024-05-17",  574,
+  "tarifa 5", "2024-06-01",  650,
+  "tarifa 6", "2024-10-01",  757
+) |>
+  mutate(inicio = as.Date(inicio))
+
+# Se parte siempre de la base original: este chunk se puede correr más de una vez sin romper `datos`
+datos <- import("molinetes_2024_limpio.csv") |>
+  mutate(
+    fecha    = as.Date(fecha),
+    hora_num = as.integer(substr(hora, 1, 2)),
+    franja = case_when(
+      hora_num <= 5  ~ "Madrugada",
+      hora_num <= 9  ~ "Pico mañana",
+      hora_num <= 15 ~ "Valle",
+      hora_num <= 19 ~ "Pico tarde",
+      TRUE           ~ "Noche")
+  ) |>
+  left_join(tarifas, join_by(closest(fecha >= inicio))) |>
+  mutate(tarifa = factor(tarifa, levels = tarifas$tarifa))
+```
+
+<!-- ## Días hábiles (solo tarifas 3 a 6) -->
+
+```{r}
+# Feriados y días especiales excluidos (verificar los feriados puente)
+excluir <- as.Date(c(
+  "2024-01-01", "2024-02-12", "2024-02-13", "2024-03-28", "2024-03-29",
+  "2024-04-01", "2024-04-02", "2024-05-01", "2024-06-17", "2024-06-20",
+  "2024-06-21", "2024-07-09", "2024-10-11", "2024-11-18", "2024-12-25",
+  "2024-12-24", "2024-12-31"))   # los dos últimos: víspera y fin de año
+
+habiles <- datos |>
+  filter(tarifa %in% paste("tarifa", 3:6),
+         wday(fecha, week_start = 1) <= 5,
+         !fecha %in% excluir,
+         dia_anomalo == 0) |>
+  mutate(grupo = case_when(
+    franja %in% c("Pico mañana", "Pico tarde") ~ "Pico",
+    franja == "Valle"                          ~ "Valle"))   # NA: madrugada y noche
+
+# Los análisis por línea y por estación (paso 5) necesitan estas columnas
+stopifnot(all(c("linea", "estacion") %in% names(habiles)))
+```
+
+<!-- Panel comparable: estaciones sin registros en parte de la tarifa 3 o 6 (obras, sobre todo línea D) -->
+
+```{r}
+base_ch <- habiles |> filter(tarifa %in% c("tarifa 3", "tarifa 6"), !is.na(grupo))
+
+dias_est <- base_ch |>
+  group_by(tarifa, estacion) |> summarise(dias = n_distinct(fecha), .groups = "drop") |>
+  pivot_wider(names_from = tarifa, values_from = dias, values_fill = 0)
+
+# Estaciones con menos del 90 % de los días de la etapa, más Ministro Carranza (línea D):
+# tiene todos los días, pero su demanda en la tarifa 3 estaba deprimida por el corte de la línea
+afectadas  <- dias_est |>
+  filter(`tarifa 3` < 0.9 * max(`tarifa 3`) | `tarifa 6` < 0.9 * max(`tarifa 6`)) |>
+  pull(estacion)
+afectadas2 <- union(afectadas, "Ministro Carranza")
+
+panel <- base_ch |> filter(!estacion %in% afectadas2)
+
+# Un solo criterio para todo el informe: las estaciones afectadas quedan afuera de todos los cálculos.
+# `habiles_completo` conserva la base original (solo para los controles del anexo).
+habiles_completo <- habiles
+habiles <- habiles |> filter(!estacion %in% afectadas2)
+```
+
+<!-- Funciones y base por estación (compartido por informe y anexo) -->
+
+```{r}
+# Mismo formato de nombre en la base y en OSM (sin tildes, mayúsculas ni signos)
+normalizar <- function(x) {
+  x |>
+    stringi::stri_trans_general("Latin-ASCII") |>
+    str_remove("\\s*-\\s*.*$") |>                      # "Congreso - Raúl Alfonsín" -> "Congreso"
+    str_to_lower() |>
+    str_remove("^estacion ") |>
+    str_replace_all("[^a-z0-9]+", " ") |>
+    str_squish() |>
+    str_remove(" [a-h]$") |>                             # "independencia e" -> "independencia"
+    # Nombres que en OSM son distintos a los de la base
+    str_replace("^san jose de flores$", "flores") |>
+    str_replace("^parque patricios$", "patricios") |>
+    str_replace("^juan manuel de rosas$", "rosas") |>
+    str_replace("^general urquiza$", "urquiza") |>
+    str_replace("^general belgrano$", "belgrano")
+}
+```
+
+```{r}
+# Nombre para mostrar de cada estación (sin la letra de la línea)
+nombres <- habiles |>
+  distinct(estacion) |>
+  mutate(clave = normalizar(estacion),
+         estacion = str_remove(estacion, " [A-H]$")) |>
+  distinct(clave, .keep_all = TRUE)
+
+por_estacion <- habiles |>
+  filter(tarifa %in% c("tarifa 3", "tarifa 6"), !is.na(grupo)) |>
+  mutate(clave = normalizar(estacion)) |>
+  group_by(fecha, tarifa, clave, grupo) |>
+  summarise(pax = sum(pax_pagos), .groups = "drop") |>
+  group_by(tarifa, clave, grupo) |>
+  summarise(media = mean(pax), .groups = "drop") |>
+  pivot_wider(names_from = tarifa, values_from = media) |>
+  rename(media_t3 = `tarifa 3`, media_t6 = `tarifa 6`) |>
+  filter(!is.na(media_t3), !is.na(media_t6), media_t3 > 0) |>
+  mutate(variacion = 100 * (media_t6 / media_t3 - 1)) |>
+  left_join(nombres, by = "clave")
+```
+
+<!-- ### Datos espaciales -->
+
+```{r}
+#| eval: !expr hacer_mapas
+library(sf)
+library(osmdata)
+library(maptiles)
+library(tidyterra)
+
+bbox_osm  <- c(-58.53, -34.71, -58.33, -34.52)   # oeste, sur, este, norte
+bbox_caba <- st_bbox(c(xmin = -58.495, ymin = -34.655,
+                       xmax = -58.365, ymax = -34.550), crs = 4326)
+
+set_overpass_url("https://overpass.kumi.systems/api/interpreter")
+```
+
+```{r}
+#| eval: !expr hacer_mapas
+# Descarga única de estaciones (necesita internet la primera vez)
+if (!file.exists("subte_estaciones.rds")) {
+  est_raw <- opq(bbox = bbox_osm, timeout = 120) |>
+    add_osm_feature(key = "railway", value = "station") |>
+    add_osm_feature(key = "station", value = "subway") |>
+    osmdata_sf()
+  saveRDS(est_raw$osm_points, "subte_estaciones.rds")
+}
+estaciones_osm <- readRDS("subte_estaciones.rds")
+```
+
+```{r}
+#| eval: !expr hacer_mapas
+# Descarga única del trazado de las líneas
+if (!file.exists("subte_rutas.rds")) {
+  rutas_raw <- opq(bbox = bbox_osm, timeout = 120) |>
+    add_osm_feature(key = "route", value = "subway") |>
+    osmdata_sf()
+  saveRDS(rutas_raw$osm_multilines, "subte_rutas.rds")
+}
+rutas_osm <- readRDS("subte_rutas.rds")
+```
+
+```{r}
+#| eval: !expr hacer_mapas
+# Mapa base (se guarda para no descargarlo en cada render)
+if (!file.exists("fondo_urbano.tif")) {
+  fondo <- get_tiles(bbox_caba, provider = "Esri.WorldStreetMap",
+                     zoom = 14,   # 14 muestra mejor avenidas y plazas; 13 carga más rápido
+                     crop = TRUE)
+  terra::writeRaster(fondo, "fondo_urbano.tif", overwrite = TRUE)
+}
+fondo_urbano <- terra::rast("fondo_urbano.tif")
+```
+
+```{r}
+#| eval: !expr hacer_mapas
+# Estaciones (un punto por nombre)
+estaciones_subte <- estaciones_osm |>
+  filter(!is.na(name)) |>
+  transmute(estacion_osm = name, clave = normalizar(name)) |>
+  distinct(clave, .keep_all = TRUE)
+
+# Líneas (la letra sale del nombre o de `ref` de cada ruta)
+rutas_osm$linea <- str_extract(paste(rutas_osm$name, rutas_osm$ref),
+                               "(?<=L[ií]nea )[A-H]|\\b[A-H]\\b")
+lineas_subte <- rutas_osm |> filter(!is.na(linea))
+```
+
+<!-- ### Variación por estación (tarifa 6 vs. tarifa 3) -->
+
+<!-- Se une la variación por estación (`por_estacion`, calculada arriba) con la ubicación de cada estación. -->
+
+```{r}
+#| eval: !expr hacer_mapas
+mapa_est <- estaciones_subte |>
+  inner_join(por_estacion, by = "clave")
+```
+
+<!-- Las 10 estaciones más grandes -->
+
+```{r}
+# Las estaciones afectadas por obras ya están excluidas de `habiles` (ver el panel más arriba).
+cerradas_obras <- character(0)
+
+grandes <- por_estacion |>
+  group_by(clave, estacion) |>
+  summarise(t3 = sum(media_t3), t6 = sum(media_t6), .groups = "drop") |>
+  mutate(nombre    = str_replace_all(estacion, "_", " "),
+         variacion = 100 * (t6 / t3 - 1),
+         perdida   = t6 - t3)
+
+top10 <- grandes |>
+  filter(!clave %in% cerradas_obras) |>
+  slice_max(t3, n = 10)
+```
+
+<!-- ===== Red completa ===== -->
+
+```{=html}
+<!-- Red completa: cada par línea-estación se compara solo con los días en que estuvo abierto.
+     Se incluye después de _preparacion.qmd. Reutiliza `datos` (ya leído y con tarifa/precio). -->
+```
+
+```{r}
+#| label: red-completa
+#| warning: false
+#| message: false
+
+library(stringi)
+
+# Feriados y días puente (el 31/10 aparece bajo en toda la red: anomalía de la base)
+feriados_rc <- as.Date(c(
+  "2024-01-01", "2024-02-12", "2024-02-13", "2024-03-28", "2024-03-29",
+  "2024-04-01", "2024-04-02", "2024-05-01", "2024-06-17", "2024-06-20",
+  "2024-06-21", "2024-07-09", "2024-10-11", "2024-11-18", "2024-12-24",
+  "2024-12-25", "2024-12-31", "2024-10-31"))
+
+d <- datos |>
+  mutate(
+    tarifa = as.integer(str_extract(as.character(tarifa), "\\d+")),   # 1 a 6 (en `datos` es factor "tarifa N")
+    est = estacion |>
+      stri_trans_general("Latin-ASCII") |>
+      str_trim() |>
+      str_remove("[. ][A-H]$"),                                        # Retiro C / Retiro.E -> Retiro
+    est = if_else(str_to_lower(est) == "plaza miserere", "Once", est), # Once = H + Plaza Miserere (A)
+    par = paste(linea, est, sep = "|"),                                # par línea-estación
+    habil = !(wday(fecha, week_start = 1) %in% 6:7) & !(fecha %in% feriados_rc),
+    pico = (hora_num >= 6 & hora_num <= 9) | (hora_num >= 16 & hora_num <= 19),
+    mes = month(fecha))
+
+# Días cerrados de cada par: un día sin registros cuenta como 0; es "cerrado" si su total
+# diario es menor que el 5 % de su día hábil típico (con un piso de 50 pasajeros)
+fechas_rc  <- sort(unique(d$fecha))
+habil_fecha <- d |> distinct(fecha, habil)
+
+diario_par <- d |>
+  group_by(par, fecha) |>
+  summarise(total = sum(pax_pagos, na.rm = TRUE), .groups = "drop") |>
+  complete(par, fecha = fechas_rc, fill = list(total = 0)) |>
+  left_join(habil_fecha, by = "fecha")
+
+tipico <- diario_par |>
+  filter(habil, total > 0) |>
+  group_by(par) |>
+  summarise(tipico = median(total), .groups = "drop")
+
+diario_par <- diario_par |>
+  left_join(tipico, by = "par") |>
+  mutate(cerrada = total < pmax(50, 0.05 * tipico))
+
+d <- d |> left_join(select(diario_par, par, fecha, cerrada), by = c("par", "fecha"))
+
+# Tramos de 3 o más días seguidos cerrados (para el anexo de limitaciones)
+cierres <- diario_par |>
+  arrange(par, fecha) |>
+  group_by(par) |>
+  mutate(grupo = cumsum(cerrada != lag(cerrada, default = FALSE))) |>
+  filter(cerrada) |>
+  group_by(par, grupo) |>
+  summarise(desde = min(fecha), hasta = max(fecha), dias = n(), .groups = "drop") |>
+  filter(dias >= 3) |>
+  select(-grupo) |>
+  arrange(par, desde)
+
+# Días abiertos (6:00 a 19:59, hábiles) de cada par, tarifas 3 y 6
+ab <- d |> filter(habil, !cerrada, hora_num >= 6, hora_num <= 19, tarifa %in% c(3, 6))
+n_par <- ab |> distinct(par, tarifa, fecha) |> count(par, tarifa, name = "n")
+
+# Promedio diario de cada par (suma de sus días abiertos / esos días)
+promedio_par <- function(x) {
+  x |>
+    group_by(par, est, tarifa) |>
+    summarise(pax = sum(pax_pagos, na.rm = TRUE), .groups = "drop") |>
+    left_join(n_par, by = c("par", "tarifa")) |>
+    mutate(prom = pax / n)
+}
+
+# Una estación = suma de sus pares (Retiro C+E, Once H+Miserere, Callao B+D, ...)
+tabla_estaciones <- function(x) {
+  promedio_par(x) |>
+    group_by(est, tarifa) |>
+    summarise(prom = sum(prom), .groups = "drop") |>
+    pivot_wider(names_from = tarifa, values_from = prom, names_prefix = "t", values_fill = 0) |>
+    mutate(var_pct = (t6 / t3 - 1) * 100, dif = t6 - t3)
+}
+
+variacion_red <- function(x) {
+  p <- promedio_par(x) |>
+    group_by(tarifa) |>
+    summarise(prom = sum(prom), .groups = "drop") |>
+    pivot_wider(names_from = tarifa, values_from = prom, names_prefix = "t")
+  (p$t6 / p$t3 - 1) * 100
+}
+
+# Nombre para mostrar (con tilde) de cada estación
+nombres_est <- d |>
+  distinct(estacion, est) |>
+  mutate(nombre = str_trim(str_remove(estacion, "[. ][A-H]$")),
+         ascii  = stri_trans_general(nombre, "Latin-ASCII")) |>
+  filter(ascii == est) |>
+  distinct(est, .keep_all = TRUE) |>
+  select(est, nombre)
+mostrar <- function(x) coalesce(nombres_est$nombre[match(x, nombres_est$est)], x)
+
+# Estaciones con días cerrados en la tarifa 3 o 6 (llevan asterisco)
+n_red <- ab |> distinct(tarifa, fecha) |> count(tarifa, name = "n_red")
+parciales <- n_par |>
+  left_join(n_red, by = "tarifa") |>
+  filter(n < n_red) |>
+  left_join(distinct(d, par, est), by = "par") |>
+  distinct(est) |>
+  pull(est)
+
+# Control: valores esperados pico + valle -10,3 %, hora pico -10,0 %, valle -10,8 %
+c(`pico + valle` = variacion_red(ab),
+  `hora pico`    = variacion_red(filter(ab, pico)),
+  valle          = variacion_red(filter(ab, !pico))) |> round(1)
+```
+
+```{r}
+#| label: por-estacion-rc
+# Variación por estación y franja (tarifa 6 vs. tarifa 3), cada par en sus días abiertos.
+# Lo usan el histograma y el mapa.
+por_estacion_rc <- bind_rows(
+  tabla_estaciones(filter(ab, pico))  |> mutate(grupo = "Pico"),
+  tabla_estaciones(filter(ab, !pico)) |> mutate(grupo = "Valle")) |>
+  filter(t3 > 0, is.finite(var_pct)) |>
+  transmute(est, clave = normalizar(est), estacion = mostrar(est), grupo,
+            media_t3 = t3, media_t6 = t6, variacion = var_pct)
+```
+
+# Paso 1. ¿Cuánto y cuándo subió el boleto?
+
+```{r}
+#| include: false
+tema_actual <- "tarifas"
+```
+
+## Tabla 0: fechas, precio y variación de cada aumento
+
+```{r}
+tabla0 <- datos |>
+  group_by(tarifa, precio) |>
+  summarise(desde = min(fecha), hasta = max(fecha), .groups = "drop") |>
+  mutate(var_aumento_pct = round(100 * (precio / lag(precio) - 1), 1),
+         var_vs_tarifa3  = round(100 * (precio / precio[tarifa == "tarifa 3"] - 1), 1))
+
+tabla0
+```
+
+## Figura 0: tarifa por etapa
+
+```{r}
+tabla0 |>
+  mutate(etapa = paste0(tarifa, "\ndesde ", format(desde, "%d/%m"))) |>
+  mutate(etapa    = factor(etapa, levels = etapa),
+         aumento  = if_else(is.na(var_aumento_pct), "",
+                            paste0("\n+", number(var_aumento_pct, accuracy = 0.1,
+                                                 decimal.mark = ","), "%")),
+         etiqueta = paste0("$", precio, aumento),
+         mayor    = var_aumento_pct == max(var_aumento_pct, na.rm = TRUE)) |>
+  ggplot(aes(etapa, precio, fill = mayor)) +
+  geom_col(show.legend = FALSE, width = 0.7) +
+  geom_text(aes(label = etiqueta), vjust = -0.3, size = 3.5, lineheight = 0.95) +
+  scale_fill_manual(values = c("TRUE" = pal[["amarillo"]], "FALSE" = pal[["grisazul"]]),
+                    na.value = pal[["grisazul"]]) +
+  scale_y_continuous(labels = label_number(prefix = "$", big.mark = ".",
+                                           decimal.mark = ","),
+                     expand = expansion(mult = c(0, 0.18))) +
+  labs(x = NULL, y = "Tarifa del pasaje",
+       title = "Tarifa del subte de CABA por etapa, 2024",
+       subtitle = "Porcentaje = aumento respecto de la etapa anterior",
+       caption = "Fuente: SBASE/GCBA.") +
+  theme_minimal()
+```
+
+# Paso 2. ¿Subió más que la inflación?
+
+```{r}
+#| include: false
+tema_actual <- "tarifas"
+```
+
+## Tabla: inflación mensual y acumulada, 2024
+
+Fuente: INDEC, Índice de precios al consumidor (IPC), total nacional, nivel general, variación mensual; informe técnico de diciembre de 2024 (publicado el 14/1/2025). El acumulado oficial de 2024 es 117,8 %; encadenando los valores mensuales redondeados da 117,7 %.
+
+```{r}
+ipc_2024 <- data.frame(
+  mes = c("enero", "febrero", "marzo", "abril", "mayo", "junio",
+          "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
+  ipc_mensual = c(20.6, 13.2, 11.0, 8.8, 4.2, 4.6, 4.0, 4.2, 3.5, 2.7, 2.4, 2.7)
+) |>
+  mutate(
+    ipc_acumulado_num = round((cumprod(1 + ipc_mensual / 100) - 1) * 100, 1),
+    ipc_mensual_pct   = paste0(format(ipc_mensual, decimal.mark = ","), "%"),
+    ipc_acumulado_pct = paste0(format(ipc_acumulado_num, decimal.mark = ","), "%")
+  )
+
+ipc_2024 |> select(mes, ipc_mensual_pct, ipc_acumulado_pct)
+```
+
+## Tabla: tarifa e inflación en un mismo índice (dic. 2023 = 100)
+
+El precio de cada mes es el vigente a fin de mes. La base es el boleto de \$80 vigente hasta el 4 de enero de 2024 (ver las fuentes de tarifas). `tarifa_real` es la tarifa descontada por inflación: 100 equivale al poder de compra de diciembre de 2023.
+
+```{r}
+precio_fin_mes <- datos |>
+  arrange(fecha) |>
+  group_by(mes_num = month(fecha)) |>
+  summarise(precio_fin = last(precio), .groups = "drop")
+
+comparativa <- ipc_2024 |>
+  mutate(mes_num = row_number(),
+         mes     = factor(mes, levels = unique(mes))) |>
+  left_join(precio_fin_mes, by = "mes_num") |>
+  mutate(ipc_indice    = 100 * (1 + ipc_acumulado_num / 100),
+         tarifa_indice = 100 * precio_fin / 80,
+         tarifa_real   = round(100 * tarifa_indice / ipc_indice))
+
+comparativa |> select(mes, precio_fin, tarifa_indice, ipc_indice, tarifa_real)
+```
+
+## Figura: tarifa vs. inflación acumulada
+
+```{r}
+comparativa |>
+  select(mes, `Tarifa del subte` = tarifa_indice, `IPC acumulado` = ipc_indice) |>
+  pivot_longer(-mes, names_to = "serie", values_to = "indice") |>
+  ggplot(aes(mes, indice, colour = serie, group = serie)) +
+  geom_hline(yintercept = 100, colour = "grey60") +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  scale_colour_manual(values = c("Tarifa del subte" = pal[["tinta"]],
+                                 "IPC acumulado"    = pal[["grisazul"]]),
+                      name = NULL) +
+  scale_y_continuous(labels = label_number(big.mark = ".", decimal.mark = ",")) +
+  labs(x = NULL, y = "Índice (dic. 2023 = 100)",
+       title = "Tarifa del subte vs. inflación acumulada, 2024",
+       caption = "Fuente: INDEC (IPC nacional), SBASE/GCBA.") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        legend.position = "bottom")
+```
+
+# Paso 3. ¿Cuánto cayó la demanda? (P1)
+
+```{r}
+#| include: false
+tema_actual <- "demanda"
+```
+
+## Tabla 1: promedio diario en hora pico
+
+```{r}
+pax_pico_dia <- habiles |>
+  filter(grupo == "Pico") |>
+  group_by(fecha, tarifa, precio) |>
+  summarise(pasajeros = sum(pax_pagos), .groups = "drop")
+```
+
+La @tbl-pico resume los pasajeros pagos por día hábil, en hora pico y en valle, para cada etapa tarifaria.
+
+```{r}
+#| label: tbl-pico
+#| tbl-cap: "Pasajeros pagos por día hábil, en hora pico y en valle, por etapa tarifaria (2024). * Tarifa 4: etapa de unos 11 días hábiles, indicativa."
+pax_dia_franja <- habiles |>
+  filter(grupo %in% c("Pico", "Valle")) |>
+  group_by(fecha, tarifa, precio, grupo) |>
+  summarise(pasajeros = sum(pax_pagos), .groups = "drop")
+
+tabla1 <- pax_dia_franja |>
+  group_by(grupo, tarifa, precio) |>
+  summarise(dias    = n(),
+            media   = mean(pasajeros),
+            mediana = median(pasajeros),
+            desvio  = sd(pasajeros),
+            .groups = "drop_last") |>
+  mutate(var_vs_anterior = round(100 * (media / lag(media) - 1), 1),
+         var_vs_tarifa3  = round(100 * (media / first(media) - 1), 1),
+         across(c(media, mediana, desvio), round)) |>
+  ungroup() |>
+  arrange(grupo, tarifa) |>
+  mutate(tarifa = if_else(tarifa == "tarifa 4", "tarifa 4*", tarifa))   # asterisco: etapa indicativa
+
+tabla1
+```
+
+## Serie semanal
+
+```{r}
+base_mar_abr_franja <- pax_dia_franja |>
+  filter(month(fecha) %in% 3:4) |>
+  group_by(grupo) |>
+  summarise(base = mean(pasajeros), .groups = "drop")
+
+tabla1 <- tabla1 |>
+  left_join(base_mar_abr_franja, by = "grupo") |>
+  mutate(var_vs_mar_abr = round(100 * (media / base - 1), 1)) |>
+  select(-base)
+```
+
+```{r}
+#| label: fig-pico-semanal
+#| fig-cap: "Pasajeros pagos por día hábil en hora pico y en valle (promedio semanal). Los rótulos indican el precio del pasaje en cada etapa; en amarillo, las vacaciones de invierno. * Tarifa 4: etapa de unos 11 días hábiles, indicativa."
+semanal <- pax_dia_franja |>
+  mutate(semana = floor_date(fecha, "week", week_start = 1)) |>
+  group_by(semana, grupo) |>
+  summarise(prom = mean(pasajeros), dias = n(), .groups = "drop") |>
+  filter(dias >= 3)   # semanas con al menos 3 días hábiles
+
+franjas_fondo <- tarifas |>
+  filter(tarifa %in% paste("tarifa", 3:6)) |>
+  mutate(fin = lead(inicio, default = as.Date("2025-01-01")),
+         tarifa = factor(tarifa, levels = tarifas$tarifa))
+
+max_y <- max(semanal$prom)
+
+ggplot(semanal, aes(semana, prom, color = grupo)) +
+  geom_rect(data = franjas_fondo, inherit.aes = FALSE,
+            aes(xmin = inicio, xmax = fin, ymin = -Inf, ymax = Inf, fill = tarifa),
+            alpha = 0.35) +
+  scale_fill_manual(values = colores_tarifa) +
+  geom_text(data = franjas_fondo, inherit.aes = FALSE,
+            aes(x = inicio + (fin - inicio) / 2, y = max_y * 1.08,
+                label = paste0("$", precio, if_else(tarifa == "tarifa 4", "*", ""))),
+            fontface = "bold", size = 3.5) +
+  # Vacaciones de invierno en CABA: lunes 15 al viernes 26 de julio de 2024 (xmax = 27/7 para cubrir el 26 completo)
+  annotate("rect", xmin = as.Date("2024-07-15"), xmax = as.Date("2024-07-27"),
+           ymin = -Inf, ymax = Inf, fill = pal[["amarillo"]], alpha = 0.45) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.8) +
+  scale_color_manual(values = colores_grupo, name = NULL) +
+  guides(fill = "none") +
+  scale_x_date(date_breaks = "1 month", date_labels = "%b") +
+  scale_y_continuous(labels = label_comma(big.mark = ".", decimal.mark = ","),
+                     limits = c(0, max_y * 1.15)) +
+  labs(x = "Mes", y = "Pasajeros pagos por día hábil",
+       caption = "Hora pico: 6-9 h y 16-19 h. Valle: 10-15 h. Fuente: SBASE/GCBA.") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+## Variación mensual de la demanda respecto de marzo y abril
+
+El promedio mensual de pasajeros no muestra la caída si se mira solo el nivel: febrero es verano y tiene poca demanda, y marzo "rebota" con la vuelta a clases. Por eso acá cada mes se compara con una base común, el promedio de los días hábiles de marzo y abril: son dos meses completos de la tarifa 3 (\$125), con clases y sin aumentos cerca. Es una base distinta de la del resto del análisis (toda la tarifa 3, que incluye febrero), y se elige a propósito para esta figura. Febrero se muestra aparte porque no es comparable. Debajo de cada mes figura la tarifa promedio de sus días hábiles (con asterisco si el mes tuvo más de una tarifa).
+
+```{r}
+#| label: fig-pax-tarifa-mes
+#| fig-cap: "Variación mensual de los pasajeros pagos por día hábil respecto del promedio de marzo y abril (base). Debajo de cada mes, la tarifa promedio de sus días hábiles; * mes con más de una tarifa (mayo: $125 hasta el 16 y $574 desde el 17). Febrero (verano) no es comparable. Parte de la caída de julio y diciembre puede ser estacional (vacaciones de invierno, fin de año): con un solo año no se puede separar."
+#| fig-height: 5
+meses <- c("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+# Día completo, hábiles, tarifas 3 a 6, solo días abiertos de cada par línea-estación.
+# Cada mes se compara con marzo y abril usando las mismas estaciones abiertas en ambos períodos.
+dh <- d |> filter(habil, !cerrada, tarifa >= 3)
+
+prom_mes <- dh |>
+  group_by(par, mes) |>
+  summarise(prom = sum(pax_pagos, na.rm = TRUE) / n_distinct(fecha), .groups = "drop")
+
+base_par <- dh |>
+  filter(mes %in% 3:4) |>
+  group_by(par) |>
+  summarise(base = sum(pax_pagos, na.rm = TRUE) / n_distinct(fecha), .groups = "drop")
+
+# Tarifa promedio de los días hábiles de cada mes (n_precios se calcula antes de promediar)
+precio_mes <- dh |>
+  distinct(fecha, mes, precio) |>
+  group_by(mes) |>
+  summarise(n_precios = n_distinct(precio), precio = mean(precio), .groups = "drop")
+
+mensual <- map_dfr(sort(unique(dh$mes)), function(m) {
+  w <- prom_mes |> filter(mes == m) |> inner_join(base_par, by = "par")
+  tibble(mes = m, variacion = 100 * (sum(w$prom) / sum(w$base) - 1))
+}) |>
+  left_join(precio_mes, by = "mes") |>
+  mutate(categoria = case_when(mes == 2      ~ "Verano (no comparable)",
+                               mes %in% 3:4  ~ "Base (marzo y abril)",
+                               variacion < 0 ~ "Perdió",
+                               TRUE          ~ "Ganó"),
+         categoria = factor(categoria, levels = c("Base (marzo y abril)", "Verano (no comparable)",
+                                                  "Perdió", "Ganó")),
+         etiqueta_x = fct_inorder(paste0(meses[mes], "\n$",
+                                         number(precio, accuracy = 1, big.mark = ".", decimal.mark = ","),
+                                         if_else(n_precios > 1, "*", ""))))
+
+ggplot(mensual, aes(etiqueta_x, variacion, fill = categoria)) +
+  geom_hline(yintercept = 0, colour = "grey30") +
+  geom_col(width = 0.7) +
+  geom_text(data = ~ filter(.x, variacion < 0), aes(label = fmt_pct(variacion)),
+            vjust = 1.4, size = 3.8, fontface = "bold", colour = "grey15") +
+  geom_text(data = ~ filter(.x, variacion >= 0), aes(label = fmt_pct(variacion)),
+            vjust = -0.5, size = 3.8, fontface = "bold", colour = "grey15") +
+  scale_fill_manual(values = c("Base (marzo y abril)"    = pal[["grisazul"]],
+                               "Verano (no comparable)"  = pal[["amarillo"]],
+                               "Perdió" = colores_signo[["Perdió"]],
+                               "Ganó"   = colores_signo[["Ganó"]]),
+                    name = NULL) +
+  scale_y_continuous(labels = label_number(suffix = " %", decimal.mark = ",", style_negative = "minus"),
+                     expand = expansion(mult = c(0.15, 0.15))) +
+  labs(x = NULL, y = "Variación respecto de marzo y abril",
+       caption = "Pasajeros pagos, días hábiles (sin feriados ni paros), red completa: cada estación en sus días abiertos. Tarifa nominal en $. Fuente: SBASE/GCBA.") +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "top",
+        panel.grid.major.x = element_blank(),
+        axis.title.y = element_text(face = "bold"),
+        plot.caption = element_text(colour = "grey40", hjust = 0))
+```
+
+# Paso 4. ¿Cuándo se perdió? (P2)
+
+```{r}
+#| include: false
+tema_actual <- "demanda"
+```
+
+## Índice de demanda (tarifa 3 = 100)
+
+```{r}
+pax_franja_dia <- habiles |>
+  filter(!is.na(grupo)) |>
+  group_by(fecha, tarifa, precio, grupo) |>
+  summarise(pasajeros = sum(pax_pagos), .groups = "drop")
+
+indice <- pax_franja_dia |>
+  group_by(grupo, tarifa, precio) |>
+  summarise(dias = n(), media = mean(pasajeros), .groups = "drop") |>
+  group_by(grupo) |>
+  mutate(indice = 100 * media / media[tarifa == "tarifa 3"]) |>
+  ungroup()
+```
+
+```{r}
+#| label: fig-etapa3-vs-etapa6
+#| fig-cap: "Pasajeros pagos por día hábil, tarifa 3 vs. tarifa 6, en hora pico y en valle, red completa (las 17 estaciones con obras, cada una en sus días abiertos)."
+tema_actual <- "demanda"
+
+# Promedio diario de la red = suma de los promedios de cada par línea-estación en sus días abiertos
+res <- bind_rows(
+  promedio_par(filter(ab, pico))  |> mutate(grupo = "Hora pico"),
+  promedio_par(filter(ab, !pico)) |> mutate(grupo = "Valle")) |>
+  group_by(tarifa, grupo) |>
+  summarise(prom = sum(prom), .groups = "drop") |>
+  mutate(grupo = factor(grupo, levels = c("Hora pico", "Valle")),
+         etapa = if_else(tarifa == 3, "Tarifa 3 ($125)", "Tarifa 6 ($757)"))
+
+var_franja <- res |>
+  select(grupo, tarifa, prom) |>
+  pivot_wider(names_from = tarifa, values_from = prom, names_prefix = "t") |>
+  mutate(variacion = 100 * (t6 / t3 - 1),
+         y = pmax(t3, t6) * 1.12)
+
+v_red <- variacion_red(ab)
+
+ggplot(res, aes(grupo, prom, fill = etapa)) +
+  geom_col(position = position_dodge(width = 0.75), width = 0.7) +
+  geom_text(aes(label = number(prom, big.mark = ".", decimal.mark = ",", accuracy = 1)),
+            position = position_dodge(width = 0.75), vjust = -0.4, size = 4) +
+  geom_text(data = var_franja, aes(grupo, y, label = fmt_pct(variacion)), inherit.aes = FALSE,
+            fontface = "bold", size = 5.5, colour = pal[["tinta"]]) +
+  scale_fill_manual(values = c("Tarifa 3 ($125)" = pal[["grisazul"]],
+                               "Tarifa 6 ($757)" = pal[["rosa"]]), name = NULL) +
+  scale_y_continuous(labels = label_number(big.mark = ".", decimal.mark = ","),
+                     expand = expansion(mult = c(0, 0.2))) +
+  labs(title = paste0("Boleto +506 %, pasajeros \u2212", round(abs(v_red)), " %"),
+       subtitle = "Tarifa 3 ($125) contra tarifa 6 ($757), pasajeros por día hábil",
+       x = NULL, y = "Pasajeros por día hábil",
+       caption = paste0("Pasajeros pagos, días hábiles, red completa: las 17 estaciones con obras (casi todas de la línea D) ",
+                        "entran con sus días abiertos. Fuente: SBASE/GCBA.\n",
+                        "Describe lo que pasó, no prueba que el precio sea la causa.")) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "right",
+        plot.title = element_text(size = 20),
+        plot.subtitle = element_text(size = 14),
+        plot.caption = element_text(hjust = 0, size = 9))
+```
+
+```{r}
+#| include: false
+tema_actual <- "anexo"   # misma figura que en el informe entregado
+```
+
+## Composición pico y valle: chi-cuadrado (tarifa 3 vs. tarifa 6)
+
+```{r}
+#| label: fig-chi-composicion
+#| fig-cap: "Composición de la demanda entre hora pico y valle, tarifa 3 vs. tarifa 6 (días hábiles, pasajeros pagos, red completa). Con tantos pasajeros el p-valor es muy bajo casi siempre: por eso se informa también el tamaño de la diferencia (V de Cramér)."
+
+# Pasajeros pagos de los días abiertos, por tarifa y franja
+conteo_chi <- ab |>
+  mutate(grupo = if_else(pico, "Pico", "Valle"),
+         tarifa = paste("tarifa", tarifa)) |>
+  group_by(tarifa, grupo) |>
+  summarise(pasajeros = sum(pax_pagos, na.rm = TRUE), .groups = "drop")
+
+# Tabla de contingencia: pasajeros pagos por tarifa y franja
+tabla_chi <- conteo_chi |>
+  pivot_wider(names_from = grupo, values_from = pasajeros) |>
+  column_to_rownames("tarifa") |>
+  as.matrix()
+
+# Chi-cuadrado y tamaño de la diferencia (tabla 2x2)
+prueba   <- chisq.test(tabla_chi)
+v_cramer <- sqrt(unname(prueba$statistic) / sum(tabla_chi))
+
+p_texto <- if (prueba$p.value < 0.001) {
+  "p < 0,001"
+} else {
+  paste0("p = ", format(round(prueba$p.value, 3), decimal.mark = ","))
+}
+
+# Porcentaje de pico y valle dentro de cada tarifa
+composicion <- conteo_chi |>
+  group_by(tarifa) |>
+  mutate(pct = pasajeros / sum(pasajeros)) |>
+  ungroup()
+
+ggplot(composicion, aes(tarifa, pct, fill = grupo)) +
+  geom_col(width = 0.6) +
+  geom_text(aes(label = percent(pct, accuracy = 0.1, decimal.mark = ",")),
+            position = position_stack(vjust = 0.5), size = 4) +
+  scale_fill_manual(values = colores_grupo, name = NULL) +
+  scale_y_continuous(labels = percent_format(decimal.mark = ","),
+                     expand = expansion(mult = c(0, 0.02))) +
+  labs(x = NULL, y = "Porcentaje de pasajeros pagos",
+       subtitle = paste0("Chi-cuadrado: X² = ",
+                         format(round(unname(prueba$statistic)), big.mark = "."),
+                         ", ", p_texto, "; V de Cramér = ",
+                         format(round(v_cramer, 3), decimal.mark = ",")),
+       caption = "Hora pico: 6-9 h y 16-19 h. Valle: 10-15 h. Fuente: SBASE/GCBA.") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+# Paso 5. ¿Dónde se sintió más?
+
+```{r}
+#| include: false
+tema_actual <- "donde"
+```
+
+"Dónde se sintió más" tiene dos lecturas y se muestran las dos:
+
+- **En porcentaje:** qué estación perdió mayor parte de su demanda.
+- **En pasajeros:** qué estación aportó más a la pérdida total de la red. Una estación grande puede caer poco en porcentaje y aun así perder más gente que una chica.
+
+El orden va de lo general a lo particular: la línea, el histograma (¿fue pareja la caída?), el mapa por estación (¿dónde?), el tamaño de la estación, la comparativa de las 10 más grandes (¿quién pesa más?) y las cabeceras como caso de estudio.
+
+## ¿Fue pareja la caída? Histograma por estación
+
+Se suman las líneas que pasan por una misma estación (combinaciones), porque para el análisis es una sola estación. Para unir la base con OpenStreetMap, los nombres se pasan a un formato común (`normalizar()`).
+
+```{r}
+medianas <- por_estacion_rc |>
+  group_by(grupo) |>
+  summarise(m = median(variacion), .groups = "drop")
+
+extremas <- por_estacion_rc |>
+  group_by(grupo) |>
+  slice_max(abs(variacion), n = 2) |>
+  ungroup() |>
+  mutate(nombre = str_replace_all(estacion, "_", " "))
+
+fmt0 <- label_number(accuracy = 1, suffix = " %", style_negative = "minus")
+
+ggplot(por_estacion_rc, aes(variacion, fill = grupo)) +
+  geom_histogram(binwidth = 5, boundary = 0, colour = "white") +
+  geom_vline(xintercept = 0, colour = "grey30") +
+  geom_vline(data = medianas, aes(xintercept = m), linetype = "dashed", linewidth = 0.8) +
+  geom_label(data = medianas, inherit.aes = FALSE,
+             aes(x = m, y = Inf, label = paste0("mediana: ", fmt0(m))),
+             vjust = 1.2, fill = "white", label.size = 0, size = 3.5, fontface = "bold") +
+  geom_text_repel(data = extremas, inherit.aes = FALSE,
+                  aes(x = variacion, y = 0.3, label = nombre),
+                  nudge_y = 5, size = 3, colour = "grey25",
+                  segment.colour = "grey50", min.segment.length = 0) +
+  facet_wrap(~ grupo, ncol = 1) +
+  scale_fill_manual(values = colores_grupo, guide = "none") +
+  scale_x_continuous(labels = fmt0) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.35))) +
+  labs(title    = "¿La caída fue pareja o la empujaron pocas estaciones?",
+       subtitle = "Variación del promedio diario de pasajeros pagos por estación,\ntarifa 6 vs. tarifa 3",
+       x = "Variación por estación", y = "Cantidad de estaciones",
+       caption = "Línea punteada: mediana. Se rotulan las dos estaciones con mayor variación en cada panel.") +
+  theme_minimal(base_size = 12) +
+  theme(plot.title.position = "plot",
+        plot.title = element_text(face = "bold", size = 14),
+        plot.subtitle = element_text(colour = "grey35"),
+        plot.caption = element_text(colour = "grey40", hjust = 0),
+        strip.text = element_text(face = "bold"),
+        panel.grid.minor = element_blank())
+```
+
+## Mapa por estación
+
+Esta sección usa estaciones y trazado de OpenStreetMap, y los une con la base por nombre de estación. La descarga se hace una sola vez y se guarda en `subte_estaciones.rds`, `subte_rutas.rds` y `fondo_urbano.tif`. Se activa o desactiva con `hacer_mapas` (chunk de paquetes y base).
+
+### Variación por estación, pico y valle
+
+El tamaño del círculo es la demanda diaria en la tarifa 3 y el color es la variación hasta la tarifa 6. En el panel de pico, los círculos grandes son las estaciones grandes.
+
+```{r}
+#| eval: !expr hacer_mapas
+#| label: fig-mapa-variacion
+#| fig-cap: "Variación de la demanda por estación, tarifa 6 vs. tarifa 3, en hora pico y valle. Rosa: caída; verde agua: suba. El trazado de cada línea va con su color. Se rotulan las 4 estaciones que más pasajeros perdieron por día."
+#| fig-height: 6.5
+
+# Estaciones con su variación (red completa, cada estación en sus días abiertos)
+mapa_est <- estaciones_subte |>
+  inner_join(por_estacion_rc, by = "clave")
+
+# Tope de color: el 95 % de las estaciones queda dentro de este rango
+lim <- ceiling(as.numeric(quantile(abs(mapa_est$variacion), 0.95)))
+
+# Círculos grandes primero, así no tapan a los chicos
+mapa_ord <- mapa_est |> arrange(desc(media_t3))
+
+# Las 4 estaciones que más pasajeros perdieron por día en cada panel (en pasajeros, no en %:
+# el porcentaje es inestable en las estaciones chicas y las dejaba como las más "afectadas")
+etiquetas <- mapa_est |>
+  mutate(perdida = media_t6 - media_t3) |>
+  group_by(grupo) |>
+  slice_min(perdida, n = 4) |>
+  ungroup() |>
+  mutate(estacion = str_replace_all(estacion, "_", " "))
+
+ggplot() +
+  geom_spatraster_rgb(data = fondo_urbano, alpha = 0.3) +
+  geom_sf(data = lineas_subte, aes(colour = linea), linewidth = 1.3) +
+  geom_sf(data = mapa_ord, aes(fill = variacion, size = media_t3),
+          shape = 21, colour = "#111111", stroke = 0.6, alpha = 0.95) +
+  geom_text_repel(data = etiquetas,
+                  aes(label = estacion, geometry = geometry),
+                  stat = "sf_coordinates", size = 3.6, fontface = "bold", bg.colour = "white", bg.r = 0.15,
+                  min.segment.length = 0, max.overlaps = Inf) +
+  scale_fill_gradient2(low = pal[["rosa"]], mid = "#FFFFFF", high = pal[["verde"]],
+                       midpoint = 0, limits = c(-lim, lim),
+                       oob = scales::squish, name = "Variación (%)") +
+  scale_colour_manual(values = colores_subte, name = "Línea") +
+  scale_size_area(max_size = 12, name = "Pasajeros por día\n(tarifa 3)",
+                  labels = label_comma(big.mark = ".", decimal.mark = ",")) +
+  facet_wrap(~grupo) +
+  coord_sf(expand = FALSE) +
+  theme_void() +
+  theme(legend.position = "bottom", legend.box = "vertical",
+        plot.caption = element_text(colour = "grey40", hjust = 0),
+        strip.text = element_text(face = "bold", size = 12)) +
+  labs(caption = "Pasajeros pagos, días hábiles. Fuente: SBASE/GCBA, Esri y OpenStreetMap.")
+```
+
+## Estaciones grandes, medianas y chicas
+
+Para comparar estaciones grandes y chicas se las agrupa por su demanda diaria en la tarifa 3 (pico + valle): las grandes tienen más de 10.000 pasajeros por día, las chicas hasta 3.000 y las medianas, el resto. En el panel de pico de la @fig-mapa-variacion se ve dónde está cada una (círculos grandes y chicos); el gráfico resume cuánto cayó la demanda en cada grupo.
+
+```{r}
+# Tamaño según el promedio diario de la tarifa 3 (pico + valle):
+# grandes, más de 10.000 pasajeros por día; chicas, hasta 3.000; medianas, el resto.
+tam <- tabla_estaciones(ab) |>
+  transmute(est, categoria = cut(t3, c(-Inf, 3000, 10000, Inf),
+                                 labels = c("Chicas", "Medianas", "Grandes")))
+
+resumen_tam <- function(x, nombre) {
+  x |>
+    left_join(tam, by = "est") |>
+    group_by(categoria) |>
+    summarise(n = n(), variacion = 100 * (sum(t6) / sum(t3) - 1), .groups = "drop") |>
+    mutate(grupo = nombre)
+}
+
+variacion_tamano <- bind_rows(
+  resumen_tam(tabla_estaciones(filter(ab, pico)),  "Pico"),
+  resumen_tam(tabla_estaciones(filter(ab, !pico)), "Valle")) |>
+  mutate(categoria = factor(categoria, levels = c("Grandes", "Medianas", "Chicas")))
+
+# El título se arma con el resultado, para que siempre coincida con los números
+v_pico <- variacion_tamano |> filter(grupo == "Pico") |> select(categoria, variacion) |> deframe()
+titulo_tamano <- if (v_pico[["Grandes"]] > max(v_pico[["Medianas"]], v_pico[["Chicas"]])) {
+  "Las estaciones grandes cayeron menos que las medianas y chicas"
+} else {
+  "La caída no fue menor en las estaciones grandes"
+}
+
+variacion_tamano   # control: por tamaño y franja
+```
+
+```{r}
+#| label: fig-variacion-tamano
+#| fig-cap: "Variación de la demanda, tarifa 6 vs. tarifa 3, según el tamaño de la estación en hora pico. Grandes: más de 10.000 pasajeros por día en la tarifa 3; chicas: hasta 3.000; medianas: el resto."
+ggplot(variacion_tamano, aes(categoria, variacion, fill = grupo)) +
+  geom_hline(yintercept = 0, colour = "grey40") +
+  geom_col(position = position_dodge(width = 0.75), width = 0.65) +
+  geom_text(aes(label = fmt_pct(variacion),
+                vjust = ifelse(variacion < 0, 1.4, -0.4)),
+            position = position_dodge(width = 0.75), size = 4.5) +
+  scale_fill_manual(values = colores_grupo, labels = c(Pico = "Hora pico", Valle = "Valle"),
+                    name = NULL) +
+  scale_x_discrete(labels = c(Grandes = "Estaciones grandes", Medianas = "Estaciones medianas",
+                              Chicas = "Estaciones chicas")) +
+  scale_y_continuous(labels = fmt_pct, expand = expansion(mult = c(0.15, 0.15))) +
+  labs(title = titulo_tamano,
+       subtitle = "Variación de pasajeros por día hábil, tarifa 6 contra tarifa 3, según el tamaño de la estación",
+       x = "Tamaño de la estación (según su promedio diario con la tarifa 3)",
+       y = "Variación de pasajeros",
+       caption = "Pasajeros pagos, días hábiles. Fuente: SBASE/GCBA.") +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "bottom",
+        panel.grid.major.x = element_blank(),
+        plot.title = element_text(size = 18),
+        plot.subtitle = element_text(size = 12),
+        plot.caption = element_text(hjust = 0, size = 9))
+```
+
+## Las 10 estaciones más grandes
+
+Se toman las 10 estaciones con más demanda en la tarifa 3. Las líneas combinadas ya están sumadas (Retiro, Once). Las estaciones con obras entran con sus días abiertos (ver L7); las que tuvieron cierres llevan un asterisco.
+
+```{r}
+# Una fila por estación (suma de sus líneas), cada línea en sus días abiertos
+grandes <- tabla_estaciones(ab) |>
+  transmute(est, nombre = mostrar(est), t3, t6,
+            variacion = var_pct, perdida = dif)
+
+top10 <- grandes |> slice_max(t3, n = 10)
+```
+
+```{r}
+#| label: fig-top10
+#| fig-cap: "Las 10 estaciones más grandes, tarifa 6 vs. tarifa 3: variación porcentual y pasajeros por día. Pico y valle sumados, días hábiles. Estaciones ordenadas por la variación porcentual. * Estación con cierres por obras: se compara solo con los días en que estuvo abierta."
+#| fig-height: 5
+top10 |>
+  mutate(nombre = fct_reorder(if_else(est %in% parciales, paste0(nombre, "*"), nombre), variacion)) |>
+  pivot_longer(c(variacion, perdida), names_to = "medida", values_to = "valor") |>
+  mutate(medida = factor(medida, levels = c("variacion", "perdida"),
+                         labels = c("Variación (%)", "Pasajeros por día")),
+         signo  = if_else(valor < 0, "Perdió", "Ganó")) |>
+  ggplot(aes(valor, nombre, fill = signo)) +
+  geom_vline(xintercept = 0, colour = "grey30") +
+  geom_col(width = 0.7) +
+  facet_wrap(~ medida, scales = "free_x") +
+  scale_fill_manual(values = colores_signo, guide = "none") +
+  scale_x_continuous(labels = label_number(big.mark = ".", decimal.mark = ",")) +
+  labs(title    = "Las 10 estaciones más grandes: ¿dónde se sintió más el aumento?",
+       subtitle = "Tarifa 6 vs. tarifa 3, pasajeros pagos por día hábil (pico + valle)",
+       x = NULL, y = NULL,
+       caption  = "Estaciones ordenadas por la variación porcentual. Las combinaciones suman todas sus líneas.\n* Estación con cierres por obras: se compara solo con los días en que estuvo abierta. Fuente: SBASE/GCBA.") +
+  theme_minimal(base_size = 12) +
+  theme(plot.title.position = "plot",
+        plot.title = element_text(face = "bold", size = 14),
+        plot.subtitle = element_text(colour = "grey35"),
+        plot.caption = element_text(colour = "grey40", hjust = 0),
+        strip.text = element_text(face = "bold"),
+        panel.grid.major.y = element_blank())
+```
+
+¿Qué parte de la pérdida neta de la red está en esas 10 estaciones? El denominador incluye todas las estaciones.
+
+```{r}
+concentracion <- sum(top10$perdida) / sum(grandes$perdida)
+fmt_pct(100 * concentracion)
+```
+
+## Caso de estudio: las cabeceras
+
+Constitución, Retiro y Once son las cabeceras. Cada zona suma todas sus estaciones y líneas.
+
+```{r}
+zonas_est <- c("retiro" = "Retiro", "once" = "Once", "constitucion" = "Constitución",
+               "congreso de tucuman" = "Congreso de Tucumán")
+
+cabeceras <- ab |>
+  mutate(zona  = unname(zonas_est[str_to_lower(est)]),
+         grupo = if_else(pico, "Pico", "Valle")) |>
+  filter(!is.na(zona)) |>
+  group_by(par, zona, tarifa, grupo) |>
+  summarise(pax = sum(pax_pagos, na.rm = TRUE), .groups = "drop") |>
+  left_join(n_par, by = c("par", "tarifa")) |>
+  mutate(prom = pax / n) |>
+  group_by(zona, tarifa, grupo) |>
+  summarise(prom = sum(prom), .groups = "drop") |>
+  pivot_wider(names_from = tarifa, values_from = prom, names_prefix = "t") |>
+  mutate(variacion = 100 * (t6 / t3 - 1))
+
+cabeceras   # control: deben figurar las cuatro zonas
+```
+
+```{r}
+#| eval: !expr hacer_mapas
+zonas <- estaciones_subte |>
+  st_drop_geometry() |>
+  distinct(clave) |>
+  mutate(zona = case_when(
+    str_detect(clave, "^constitucion")        ~ "Constitución",
+    str_detect(clave, "^retiro")              ~ "Retiro",
+    str_detect(clave, "^once|miserere")       ~ "Once",
+    str_detect(clave, "congreso de tucuman")  ~ "Congreso de Tucumán")) |>
+  filter(!is.na(zona))
+
+puntos_cab <- estaciones_subte |>
+  inner_join(zonas, by = "clave") |>
+  group_by(zona) |>
+  summarise(geometry = st_union(geometry), .groups = "drop") |>
+  st_centroid()
+```
+
+```{r}
+#| eval: !expr hacer_mapas
+#| label: fig-cabeceras
+#| fig-cap: "Variación de la demanda en las estaciones cabecera, tarifa 6 vs. tarifa 3, en hora pico y en valle. A la izquierda, ubicación; a la derecha, variación del promedio diario de pasajeros pagos, de la que más cayó a la que menos. * Congreso de Tucumán (línea D) estuvo cerrada por obras hasta el 6/3: su tarifa 3 se calcula solo con los días abiertos (desde el 7/3)."
+#| fig-height: 5.5
+precio3 <- tarifas$precio[tarifas$tarifa == "tarifa 3"]
+precio6 <- tarifas$precio[tarifas$tarifa == "tarifa 6"]
+aumento_tarifa <- 100 * (precio6 / precio3 - 1)
+
+orden <- cabeceras |> filter(grupo == "Pico") |> arrange(variacion) |> pull(zona)   # de la que más cayó a la que menos
+nombres_y <- if_else(str_detect(orden, "Congreso"), paste0(orden, "*"), orden)
+
+# A) Dónde están (solo ubicación)
+mapa_ubic <- ggplot() +
+  geom_spatraster_rgb(data = fondo_urbano, alpha = 0.45) +
+  geom_sf(data = lineas_subte, colour = "grey55", linewidth = 0.4) +
+  geom_sf(data = puntos_cab, size = 3.5, colour = pal[["tinta"]]) +
+  geom_text_repel(data = puntos_cab, aes(label = zona, geometry = geometry),
+                  stat = "sf_coordinates", size = 3.4, fontface = "bold",
+                  box.padding = 0.9, min.segment.length = 0, max.overlaps = Inf) +
+  coord_sf(expand = FALSE) +
+  theme_void()
+
+# B) Cuánto cambió: variación de la tarifa 6 respecto de la tarifa 3
+graf_comp <- cabeceras |>
+  mutate(zona  = factor(zona, levels = rev(orden), labels = rev(nombres_y)),
+         signo = if_else(variacion < 0, "Perdió", "Ganó")) |>
+  ggplot(aes(variacion, zona, fill = signo)) +
+  geom_vline(xintercept = 0, colour = "grey30") +
+  geom_col(width = 0.7) +
+  geom_text(data = ~ filter(.x, variacion < 0), aes(label = fmt_pct(variacion)),
+            hjust = 1.1, size = 3.8, fontface = "bold", colour = "grey15") +
+  geom_text(data = ~ filter(.x, variacion >= 0), aes(label = fmt_pct(variacion)),
+            hjust = -0.1, size = 3.8, fontface = "bold", colour = "grey15") +
+  facet_wrap(~ grupo, ncol = 1) +
+  scale_fill_manual(values = colores_signo, name = NULL) +
+  scale_x_continuous(labels = label_number(suffix = " %", decimal.mark = ",", style_negative = "minus"),
+                     expand = expansion(mult = c(0.3, 0.3))) +
+  labs(x = "Variación del promedio diario de pasajeros pagos", y = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(strip.text = element_text(face = "bold", hjust = 0),
+        panel.grid.major.y = element_blank(),
+        panel.grid.minor = element_blank(),
+        legend.position = "top")
+
+mapa_ubic + graf_comp +
+  plot_layout(widths = c(1, 1.5)) +
+  plot_annotation(
+    title    = "Estaciones cabecera: ¿cuánto cayó la demanda?",
+    subtitle = paste0("Variación del promedio diario de pasajeros pagos, tarifa 6 vs. tarifa 3 (aumento nominal de la tarifa: ", fmt_pct(aumento_tarifa), ")."),
+    caption  = paste("Pasajeros pagos, días hábiles. Variación = (tarifa 6 / tarifa 3 - 1) x 100.",
+                     "* Congreso de Tucumán (línea D) estuvo cerrada por obras hasta el 6/3: su tarifa 3 se calcula solo con los días abiertos (desde el 7/3).",
+                     "Fuentes: SBASE/GCBA, OpenStreetMap.",
+                     sep = "\n"),
+    theme = theme(plot.background = element_rect(fill = fondos[[tema_actual]], colour = NA),
+                  plot.title = element_text(face = "bold", size = 14),
+                  plot.subtitle = element_text(colour = "grey35"),
+                  plot.caption = element_text(colour = "grey40", hjust = 0, size = 8.5)))
+```
+
+Para quien quiera comparar con el aumento de la tarifa: variación de la demanda por cada 1 % de aumento de la tarifa nominal (elasticidad aparente; no es causal y el precio no descuenta inflación).
+
+```{r}
+#| label: tbl-cabeceras-aumento
+aumento_nominal <- 100 * (tarifas$precio[tarifas$tarifa == "tarifa 6"] / tarifas$precio[tarifas$tarifa == "tarifa 3"] - 1)
+
+cabeceras |>
+  transmute(zona, grupo,
+            `pasajeros por día, tarifa 3`    = round(t3),
+            `pasajeros por día, tarifa 6`    = round(t6),
+            `variación (%)`                  = round(variacion, 1),
+            `por cada 1 % de aumento`        = round(variacion / aumento_nominal, 3)) |>
+  arrange(grupo, `variación (%)`)
+```
+
+# Paso 6. ¿Cuánto se mueve la demanda por precio?
+
+```{r}
+#| include: false
+tema_actual <- "precio"
+```
+
+*Propuesta, sin correr todavía.* Se usa el día completo (no solo pico) y el mismo índice de los pasos anteriores (tarifa 3 = 100), en las cuatro etapas (tarifas 3 a 6). Se muestra la red completa y las cabeceras. El precio es nominal: no descuenta inflación (ver paso 2).
+
+```{r}
+# Día completo (todas las horas), hábiles, tarifas 3 a 6, solo días abiertos de cada par
+ab_dia <- d |> filter(habil, !cerrada, tarifa %in% 3:6)
+n_par_dia <- ab_dia |> distinct(par, tarifa, fecha) |> count(par, tarifa, name = "n")
+
+prom_par_dia <- ab_dia |>
+  group_by(par, est, tarifa) |>
+  summarise(pax = sum(pax_pagos, na.rm = TRUE), .groups = "drop") |>
+  left_join(n_par_dia, by = c("par", "tarifa")) |>
+  mutate(prom = pax / n)
+
+# Índice de cada tarifa contra la 3, con las mismas estaciones abiertas en ambas
+indice_curva <- function(df, nombre) {
+  wide <- df |>
+    group_by(par, tarifa) |>
+    summarise(prom = sum(prom), .groups = "drop") |>
+    pivot_wider(names_from = tarifa, values_from = prom, names_prefix = "t")
+  map_dfr(3:6, function(k) {
+    w <- wide |> filter(!is.na(t3), !is.na(.data[[paste0("t", k)]]))
+    tibble(tarifa = k, indice = sum(w[[paste0("t", k)]]) / sum(w$t3) * 100, zona = nombre)
+  })
+}
+
+curva <- bind_rows(
+  indice_curva(prom_par_dia, "Red completa"),
+  indice_curva(filter(prom_par_dia, str_to_lower(est) == "constitucion"),        "Constitución"),
+  indice_curva(filter(prom_par_dia, str_to_lower(est) == "once"),                "Once"),
+  indice_curva(filter(prom_par_dia, str_to_lower(est) == "retiro"),              "Retiro"),
+  indice_curva(filter(prom_par_dia, str_to_lower(est) == "congreso de tucuman"), "Congreso de Tucumán*")) |>
+  mutate(precio = c(`3` = 125, `4` = 574, `5` = 650, `6` = 757)[as.character(tarifa)])
+
+# Color de cada serie: el de la línea de la estación (Retiro, con la E para distinguirla de Constitución)
+colores_zona <- c("Red completa"         = pal[["tinta"]],
+                  "Constitución"         = colores_subte[["C"]],
+                  "Once"                 = colores_subte[["H"]],
+                  "Retiro"               = colores_subte[["E"]],
+                  "Congreso de Tucumán*" = colores_subte[["D"]])
+```
+
+```{r}
+#| label: fig-curva
+#| fig-width: 9
+#| fig-cap: "Demanda según el precio del boleto: índice de pasajeros pagos por día hábil (tarifa 3 = 100) en las cuatro etapas, red completa. Punto hueco: etapa con pocos días hábiles (tarifa 4*, indicativa). * Estación con cierres por obras: se compara solo con sus días abiertos. Precio nominal, escala logarítmica."
+ggplot(curva, aes(precio, indice, colour = zona, group = zona)) +
+  geom_hline(yintercept = 100, colour = "grey40", linetype = "dashed") +
+  geom_line(linewidth = 1.1) +
+  geom_point(aes(shape = tarifa == 4), size = 3.5, fill = "white", stroke = 1.1) +
+  geom_text_repel(data = filter(curva, tarifa == 6),
+                  aes(label = zona), nudge_x = 0.04, hjust = 0, size = 3.5,
+                  fontface = "bold", direction = "y", show.legend = FALSE) +
+  scale_shape_manual(values = c("FALSE" = 16, "TRUE" = 21), guide = "none") +
+  scale_x_log10(breaks = c(125, 574, 650, 757),
+                labels = c("$125", "$574", "$650", "$757"),
+                expand = expansion(mult = c(0.04, 0.45)),
+                guide = guide_axis(n.dodge = 2)) +   # las tres últimas tarifas están muy juntas en escala log: se escalonan
+  scale_colour_manual(values = colores_zona, guide = "none") +
+  labs(title    = "Demanda según el precio del boleto",
+       subtitle = "Índice de pasajeros pagos por día hábil (tarifa 3 = 100) en las cuatro etapas tarifarias",
+       x = "Tarifa (escala logarítmica)", y = "Índice de demanda",
+       caption  = paste("Punto hueco: etapa con pocos días hábiles (tarifa 4, unos 11). Día completo, no solo pico. Gris oscuro: red completa, con la línea D.",
+                        "* Estación con cierres por obras: se compara solo con sus días abiertos.",
+                        "Precio nominal: no descuenta inflación. Fuente: SBASE/GCBA.", sep = "\n")) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold", size = 14),
+        plot.subtitle = element_text(colour = "grey35"),
+        plot.caption = element_text(colour = "grey40", hjust = 0),
+        panel.grid.minor = element_blank())
+```
+
+Los valores exactos de la figura, para citarlos en el texto: índice de pasajeros (tarifa 3 = 100) por zona y etapa.
+
+```{r}
+#| label: tbl-curva
+curva |>
+  select(zona, tarifa, indice) |>
+  mutate(indice = round(indice, 1)) |>
+  pivot_wider(names_from = tarifa, values_from = indice, names_prefix = "tarifa ") |>
+  arrange(`tarifa 6`)
+```
+
+# Paso 7. ¿Qué no se puede afirmar? {#sec-limitaciones}
+
+## Limitaciones
+
+- **L1.** Vacaciones de invierno dentro de la tarifa 5.
+- **L2.** Cambio de molinetes y de forma de pago en diciembre (tarifa 6).
+- **L3.** La tarifa 4\* dura dos semanas (unos 11 días hábiles): su promedio es menos sólido y se la trata como indicativa (ver «Decisiones metodológicas»).
+- **L4.** La tarifa 3 incluye febrero, con demanda baja de verano, y solo hay datos de 2024, así que no se puede separar la estacionalidad.
+- **L5.** No hay causalidad: es una comparación entre períodos de un solo año.
+- **L6.** Mapas: se dibujan todas las estaciones salvo Mariano Moreno (línea C), que no figura en la descarga de OpenStreetMap. Además, el trazado de OSM puede no coincidir exactamente con la red de 2024.
+- **L7.** Obras en la línea D (cierre del 8/1 al 17/3, según la prensa): afectan la tarifa 3. Las 17 estaciones con obras (16 de la línea D y Pasteur) se incluyen para tener la red completa: cada estación se compara solo con los días en que estuvo abierta (un día cuenta como cerrado si su total diario es menor que el 5 % de su día hábil típico, con un piso de 50 pasajeros); el cierre de la línea D se tomó de la prensa y no está verificado en fuente oficial.
+
+## Qué no se puede afirmar
+
+- Que el aumento *causó* la caída: es una comparación entre períodos de un solo año (L5).
+- Que la caída de las etapas intermedias sea comparable con la de la tarifa 6 (L3).
+- Que las diferencias entre estaciones chicas sean estables: sus porcentajes varían mucho (L6).
+
+## Líneas futuras
+
+- Sumar datos de otros años para separar la estacionalidad (L4).
+- Descontar la inflación y trabajar con la tarifa real (paso 2).
+
+# Fuentes {.unnumbered}
+
+- SBASE / Gobierno de la Ciudad de Buenos Aires. *Subte – Viajes en molinetes 2024*. Licencia CC BY 2.5 AR. Descargado el 6 de noviembre de 2026.
+- Subterráneos de Buenos Aires S. E. Resolución de Directorio 5/SBASE/2024 (cuadros tarifarios 2024). Boletín Oficial de la Ciudad de Buenos Aires, 9/5/2024. https://boletinoficial.buenosaires.gob.ar/normativaba/norma/727366
+- Subterráneos de Buenos Aires S. E. Resolución de Directorio 12/SBASE/2024 (tramo C desde el 1/10/2024). Boletín Oficial de la Ciudad de Buenos Aires, 26/7/2024. https://boletinoficial.buenosaires.gob.ar/normativaba/norma/742647
+- OpenStreetMap contributors. Estaciones y trazado de la red de subte, obtenidos con el paquete `osmdata`. Licencia ODbL. https://www.openstreetmap.org
+- Esri. *World Street Map* (mapa base).
