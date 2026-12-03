@@ -23,6 +23,26 @@ Los pasajeros con franquicia (`pax_franq`) quedan fuera del análisis principal 
 - Entre la tarifa 3 y la tarifa 6, el boleto subió 506 % y los pasajeros pagos en días hábiles bajaron cerca de 10 %.
 - El análisis es descriptivo y cubre un solo año: describe lo que pasó, no prueba que el precio sea la causa de la caída.
 
+### Gráficos del informe
+
+**El boleto pasó de $80 a $757 en 2024; el salto de mayo ($125 a $574) explica la mayor parte del aumento.**
+
+![Tarifa del subte de CABA por etapa, 2024](img/fig1_tarifas_2024.png)
+
+**La demanda sube y baja con la época del año y con los aumentos (hora pico y valle).**
+
+![Pasajeros pagos por día hábil, hora pico y valle, 2024](img/fig2_demanda_mensual.png)
+
+**Cada mes contra marzo y abril: la demanda cayó entre 5 % y 23 %, con su punto más bajo en junio.**
+
+![Variación mensual de la demanda respecto de marzo y abril](img/fig4_caida_mes_a_mes.png)
+
+**Tarifa 3 contra tarifa 6: el boleto subió 506 % y los pasajeros por día hábil bajaron cerca de 10 %.**
+
+![Tarifa 3 contra tarifa 6, pasajeros por día hábil](img/fig3_tarifa3_vs_tarifa6.png)
+
+Fuente de los gráficos: [Informe_Final.pdf](Informe/Informe_Final.pdf). Datos: SBASE / Gobierno de la Ciudad de Buenos Aires.
+
 **Documentos:**
 
 - Informe completo: [Informe/Informe_Final.pdf](Informe/Informe_Final.pdf)
@@ -56,6 +76,11 @@ El CSV exportado en la etapa 1 es el punto de unión entre la limpieza y el aná
 ├── Informe/
 │   ├── Informe_Final.pdf
 │   └── README-2.pdf                  # README del depósito de Zenodo
+├── img/                              # gráficos del informe usados en este README
+│   ├── fig1_tarifas_2024.png
+│   ├── fig2_demanda_mensual.png
+│   ├── fig3_tarifa3_vs_tarifa6.png
+│   └── fig4_caida_mes_a_mes.png
 ├── LICENSE
 └── README.md
 ```
