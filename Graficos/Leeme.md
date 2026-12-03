@@ -11,7 +11,7 @@ Los gráficos se generaron en R / Quarto con los datos de SBASE / Gobierno de la
 | [fig1_tarifas_2024.png](fig1_tarifas_2024.png) | Tarifa del subte por etapa en 2024, con el porcentaje de aumento respecto de la etapa anterior. | Sección 2 |
 | [fig3_tarifa3_vs_tarifa6.png](fig3_tarifa3_vs_tarifa6.png) | Comparación entre la tarifa 3 ($125) y la tarifa 6 ($757), por día hábil, en hora pico y en valle. | Sección 3.2 |
 
-## Cómo leer cada gráfico
+## Qué muestra cada gráfico
 
 ### 1. Tarifa por etapa
 
