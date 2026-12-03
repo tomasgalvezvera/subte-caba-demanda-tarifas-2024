@@ -27,21 +27,21 @@ Los pasajeros con franquicia (`pax_franq`) quedan fuera del análisis principal 
 
 **El boleto pasó de $80 a $757 en 2024; el salto de mayo ($125 a $574) explica la mayor parte del aumento.**
 
-![Tarifa del subte de CABA por etapa, 2024](img/fig1_tarifas_2024.png)
+![Tarifa del subte de CABA por etapa, 2024](Graficos/fig1_tarifas_2024.png)
 
 **La demanda sube y baja con la época del año y con los aumentos (hora pico y valle).**
 
-![Pasajeros pagos por día hábil, hora pico y valle, 2024](img/fig2_demanda_mensual.png)
+![Pasajeros pagos por día hábil, hora pico y valle, 2024](Graficos/fig2_demanda_mensual.png)
 
 **Cada mes contra marzo y abril: la demanda cayó entre 5 % y 23 %, con su punto más bajo en junio.**
 
-![Variación mensual de la demanda respecto de marzo y abril](img/fig4_caida_mes_a_mes.png)
+![Variación mensual de la demanda respecto de marzo y abril](Graficos/fig4_caida_mes_a_mes.png)
 
 **Tarifa 3 contra tarifa 6: el boleto subió 506 % y los pasajeros por día hábil bajaron cerca de 10 %.**
 
-![Tarifa 3 contra tarifa 6, pasajeros por día hábil](img/fig3_tarifa3_vs_tarifa6.png)
+![Tarifa 3 contra tarifa 6, pasajeros por día hábil](Graficos/fig3_tarifa3_vs_tarifa6.png)
 
-Fuente de los gráficos: [Informe_Final.pdf](Informe/Informe_Final.pdf). Datos: SBASE / Gobierno de la Ciudad de Buenos Aires.
+Explicación de cada gráfico: [Graficos/Leeme.md](Graficos/Leeme.md). Fuente de los gráficos: [Informe_Final.pdf](Informe/Informe_Final.pdf). Datos: SBASE / Gobierno de la Ciudad de Buenos Aires.
 
 **Documentos:**
 
@@ -76,11 +76,12 @@ El CSV exportado en la etapa 1 es el punto de unión entre la limpieza y el aná
 ├── Informe/
 │   ├── Informe_Final.pdf
 │   └── README-2.pdf                  # README del depósito de Zenodo
-├── img/                              # gráficos del informe usados en este README
+├── Graficos/                         # gráficos del informe usados en este README
 │   ├── fig1_tarifas_2024.png
 │   ├── fig2_demanda_mensual.png
 │   ├── fig3_tarifa3_vs_tarifa6.png
-│   └── fig4_caida_mes_a_mes.png
+│   ├── fig4_caida_mes_a_mes.png
+│   └── Leeme.md
 ├── LICENSE
 └── README.md
 ```
@@ -91,6 +92,7 @@ Enlaces rápidos:
 - Dataset: [molinetes_2024_original.zip](Dataset/molinetes_2024_original.zip), [molinetes_2024_limpio.zip](Dataset/molinetes_2024_limpio.zip), [Leeme.md](Dataset/Leeme.md)
 - Script: [curacion_datos.py](Script/curacion_datos.py), [Analisis_Molinetes.qmd](Script/Analisis_Molinetes.qmd), [Leeme.md](Script/Leeme.md)
 - Informe: [Informe_Final.pdf](Informe/Informe_Final.pdf), [README-2.pdf](Informe/README-2.pdf)
+- Gráficos: [Graficos/](Graficos/), [Leeme.md](Graficos/Leeme.md)
 
 Los datos también están publicados en [Zenodo Sandbox](https://sandbox.zenodo.org/records/653090). En este repositorio se incluyen comprimidos en la carpeta [Dataset/](Dataset/).
 
