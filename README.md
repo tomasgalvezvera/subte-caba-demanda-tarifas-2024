@@ -1,4 +1,3 @@
-[README (3).md](https://github.com/user-attachments/files/35751926/README.3.md)
 # Demanda del subte de CABA y cambios de tarifa, 2024
 
 Trabajo Final de preparación, análisis y visualización de datos sobre los molinetes del subte de la Ciudad de Buenos Aires durante 2024.
@@ -26,7 +25,7 @@ Los pasajeros con franquicia (`pax_franq`) quedan fuera del análisis principal 
 
 **Documentos:**
 
-- Informe completo: [informe/Informe_Final.pdf](informe/Informe_Final.pdf)
+- Informe completo: [Informe/Informe_Final.pdf](Informe/Informe_Final.pdf)
 - Anexo con figuras y detalle metodológico: [Anexo/Anexo-1.pdf](Anexo/Anexo-1.pdf)
 
 ## Organización del trabajo
@@ -41,7 +40,7 @@ El CSV exportado en la etapa 1 es el punto de unión entre la limpieza y el aná
 
 ## Estructura del repositorio
 
-```text
+```
 ├── Anexo/
 │   ├── Anexo-1.pdf
 │   ├── Anexo.qmd
@@ -54,12 +53,19 @@ El CSV exportado en la etapa 1 es el punto de unión entre la limpieza y el aná
 │   ├── curacion_datos.py             # Etapa 1: limpieza y curaduría (Python)
 │   ├── Analisis_Molinetes.qmd        # Etapa 2: análisis (R / Quarto)
 │   └── Leeme.md
-├── informe/
+├── Informe/
 │   ├── Informe_Final.pdf
-│   └── README.pdf                    # README del depósito de Zenodo
+│   └── README-2.pdf                  # README del depósito de Zenodo
 ├── LICENSE
 └── README.md
 ```
+
+Enlaces rápidos:
+
+- Anexo: [Anexo-1.pdf](Anexo/Anexo-1.pdf), [Anexo.qmd](Anexo/Anexo.qmd), [Leeme.md](Anexo/Leeme.md)
+- Dataset: [molinetes_2024_original.zip](Dataset/molinetes_2024_original.zip), [molinetes_2024_limpio.zip](Dataset/molinetes_2024_limpio.zip), [Leeme.md](Dataset/Leeme.md)
+- Script: [curacion_datos.py](Script/curacion_datos.py), [Analisis_Molinetes.qmd](Script/Analisis_Molinetes.qmd), [Leeme.md](Script/Leeme.md)
+- Informe: [Informe_Final.pdf](Informe/Informe_Final.pdf), [README-2.pdf](Informe/README-2.pdf)
 
 Los datos también están publicados en [Zenodo Sandbox](https://sandbox.zenodo.org/records/653090). En este repositorio se incluyen comprimidos en la carpeta [Dataset/](Dataset/).
 
@@ -76,8 +82,8 @@ Los datos también están publicados en [Zenodo Sandbox](https://sandbox.zenodo.
 
 | Archivo | Tamaño | Descripción |
 |---|---|---|
-| [`Dataset/molinetes_2024_original.zip`](Dataset/molinetes_2024_original.zip) | 78,5 MB | Los 24 CSV originales, tal como se descargaron de la fuente. |
-| [`Dataset/molinetes_2024_limpio.zip`](Dataset/molinetes_2024_limpio.zip) | — | Contiene `molinetes_2024_limpio.csv` (34,5 MB sin comprimir): base resultante de la etapa 1 (579.277 filas y 11 columnas), usada en el análisis. |
+| [Dataset/molinetes_2024_original.zip](Dataset/molinetes_2024_original.zip) | 78,5 MB | Los 24 CSV originales, tal como se descargaron de la fuente. |
+| [Dataset/molinetes_2024_limpio.zip](Dataset/molinetes_2024_limpio.zip) | — | Contiene `molinetes_2024_limpio.csv` (34,5 MB sin comprimir): base resultante de la etapa 1 (579.277 filas y 11 columnas), usada en el análisis. |
 
 Los mismos archivos están en Zenodo: [sandbox.zenodo.org/records/653090](https://sandbox.zenodo.org/records/653090). Para reproducir el trabajo, seguir los pasos de más abajo.
 
@@ -132,7 +138,7 @@ Tarifa plena con SUBE registrada. Valores nominales, sin deflactar.
 | tarifa 5 (Tramo B) | Desde el 1° de junio de 2024 | $650 |
 | tarifa 6 (Tramo C) | Desde el 1° de octubre de 2024 | $757 |
 
-El detalle de las normas y notas de prensa consultadas está en el [anexo](Anexo/Anexo-1.pdf) y en el [README del depósito de Zenodo](informe/README.pdf).
+El detalle de las normas y notas de prensa consultadas está en el [anexo](Anexo/Anexo-1.pdf) y en el [README del depósito de Zenodo](Informe/README-2.pdf).
 
 ## Proceso de limpieza
 
@@ -168,20 +174,20 @@ El detalle de las normas y notas de prensa consultadas está en el [anexo](Anexo
 
 ### Requisitos
 
-- **Python 3.12** (ejecutado en Google Colab), con pandas y módulos de la biblioteca estándar. La versión original del script usa `from google.colab import files`; para correrlo localmente hay que reemplazarlo por rutas locales.
-- **R 4.6.1 y RStudio.** Paquetes: `rio`, `tidyverse`, `scales`, `ggrepel`, `stringi`, `patchwork` y, solo si `hacer_mapas <- TRUE`, `osmdata`, `sf`, `maptiles`, `tidyterra` y `terra` (requiere internet la primera vez).
+- Python 3.12 (ejecutado en Google Colab), con pandas y módulos de la biblioteca estándar. La versión original del script usa `from google.colab import files`; para correrlo localmente hay que reemplazarlo por rutas locales.
+- R 4.6.1 y RStudio. Paquetes: `rio`, `tidyverse`, `scales`, `ggrepel`, `stringi`, `patchwork` y, solo si `hacer_mapas <- TRUE`, `osmdata`, `sf`, `maptiles`, `tidyterra` y `terra` (requiere internet la primera vez).
 
 ### Pasos
 
-1. Descargar [`Dataset/molinetes_2024_original.zip`](Dataset/molinetes_2024_original.zip) (o el ZIP desde la fuente, renombrándolo así) y ubicarlo en la misma carpeta que el script.
-2. **Etapa 1 (Python):** ejecutar [`Script/curacion_datos.py`](Script/curacion_datos.py). Genera `molinetes_2024_limpio.csv`. La lectura de los 24 archivos tarda unos 4 minutos. Si se prefiere no repetir la limpieza, descomprimir [`Dataset/molinetes_2024_limpio.zip`](Dataset/molinetes_2024_limpio.zip) para obtener el CSV ya limpio.
-3. **Etapa 2 (R / Quarto):** abrir [`Script/Analisis_Molinetes.qmd`](Script/Analisis_Molinetes.qmd) en RStudio, con `molinetes_2024_limpio.csv` en la misma carpeta, y renderizar. Para omitir la descarga y generación de mapas, configurar `hacer_mapas <- FALSE` en el chunk de preparación.
-4. **Anexo:** renderizar [`Anexo/Anexo.qmd`](Anexo/Anexo.qmd) con Quarto para obtener el PDF. El informe final se publica directamente en PDF: [`informe/Informe_Final.pdf`](informe/Informe_Final.pdf).
+1. Descargar [Dataset/molinetes_2024_original.zip](Dataset/molinetes_2024_original.zip) (o el ZIP desde la [fuente](https://data.buenosaires.gob.ar/dataset/subte-viajes-molinetes), renombrándolo así) y ubicarlo en la misma carpeta que el script.
+2. **Etapa 1 (Python):** ejecutar [Script/curacion_datos.py](Script/curacion_datos.py). Genera `molinetes_2024_limpio.csv`. La lectura de los 24 archivos tarda unos 4 minutos. Si se prefiere no repetir la limpieza, descomprimir [Dataset/molinetes_2024_limpio.zip](Dataset/molinetes_2024_limpio.zip) para obtener el CSV ya limpio.
+3. **Etapa 2 (R / Quarto):** abrir [Script/Analisis_Molinetes.qmd](Script/Analisis_Molinetes.qmd) en RStudio, con `molinetes_2024_limpio.csv` en la misma carpeta, y renderizar. Para omitir la descarga y generación de mapas, configurar `hacer_mapas <- FALSE` en el chunk de preparación.
+4. **Anexo:** renderizar [Anexo/Anexo.qmd](Anexo/Anexo.qmd) con Quarto para obtener el PDF. El informe final se publica directamente en PDF: [Informe/Informe_Final.pdf](Informe/Informe_Final.pdf).
 
 ## Licencia
 
-- **Código y documentación:** MIT (ver el archivo [LICENSE](LICENSE)).
-- **Datos curados y datos originales:** CC-BY-2.5-AR, la misma licencia del dataset original del Portal de Datos Abiertos de la Ciudad de Buenos Aires.
+- Código y documentación: MIT (ver el archivo [LICENSE](LICENSE)).
+- Datos curados y datos originales: CC-BY-2.5-AR, la misma licencia del dataset original del Portal de Datos Abiertos de la Ciudad de Buenos Aires.
 
 ## Cita sugerida
 
@@ -189,4 +195,4 @@ Gálvez Vera, T. G. (2026). *Subte de Buenos Aires – Viajes en molinetes 2024:
 
 ## Autor
 
-Tomás Gabriel Gálvez Vera - [GitHub](https://github.com/tomasgalvezvera) - [LinkedIn](https://www.linkedin.com/in/tomasggalvezvera/)
+Tomás Gabriel Gálvez Vera - [GitHub](https://github.com/tomasgalvezvera) - [LinkedIn](PEGAR_AQUI_TU_URL_DE_LINKEDIN)
