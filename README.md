@@ -23,25 +23,29 @@ Los pasajeros con franquicia (`pax_franq`) quedan fuera del análisis principal 
 - Entre la tarifa 3 y la tarifa 6, el boleto subió 506 % y los pasajeros pagos en días hábiles bajaron cerca de 10 %.
 - El análisis es descriptivo y cubre un solo año: describe lo que pasó, no prueba que el precio sea la causa de la caída.
 
-### Gráficos del informe
+### Dos gráficos para empezar
 
-**El boleto pasó de $80 a $757 en 2024; el salto de mayo ($125 a $574) explica la mayor parte del aumento.**
+**1. El boleto pasó de $80 a $757 en 2024.** El salto de mayo ($125 a $574, +359 %) explica la mayor parte del aumento del año.
 
 ![Tarifa del subte de CABA por etapa, 2024](Graficos/fig1_tarifas_2024.png)
 
-**La demanda sube y baja con la época del año y con los aumentos (hora pico y valle).**
-
-![Pasajeros pagos por día hábil, hora pico y valle, 2024](Graficos/fig2_demanda_mensual.png)
-
-**Cada mes contra marzo y abril: la demanda cayó entre 5 % y 23 %, con su punto más bajo en junio.**
-
-![Variación mensual de la demanda respecto de marzo y abril](Graficos/fig4_caida_mes_a_mes.png)
-
-**Tarifa 3 contra tarifa 6: el boleto subió 506 % y los pasajeros por día hábil bajaron cerca de 10 %.**
+**2. Con el boleto +506 %, los pasajeros bajaron cerca de 10 %.** Comparación entre la tarifa 3 ($125) y la tarifa 6 ($757), en pasajeros por día hábil.
 
 ![Tarifa 3 contra tarifa 6, pasajeros por día hábil](Graficos/fig3_tarifa3_vs_tarifa6.png)
 
-Explicación de cada gráfico: [Graficos/Leeme.md](Graficos/Leeme.md). Fuente de los gráficos: [Informe_Final.pdf](Informe/Informe_Final.pdf). Datos: SBASE / Gobierno de la Ciudad de Buenos Aires.
+### ¿Y todo lo demás?
+
+El informe responde también estas preguntas:
+
+- ¿Qué pasó con el boleto frente a la inflación? ¿Subió más que los precios o fue solo en mayo? [Ver sección 2.1 del informe](Informe/Informe_Final.pdf)
+- ¿Cuándo cayó más la demanda y cuándo se recuperó? [Ver sección 3 del informe](Informe/Informe_Final.pdf)
+- ¿Cambió la hora a la que viaja la gente, o la caída fue igual en hora pico y en valle? [Ver sección 3.2 del informe](Informe/Informe_Final.pdf)
+- ¿Dónde se sintió más: en las estaciones grandes o en las chicas? ¿Cuáles perdieron más pasajeros? [Ver sección 4 del informe](Informe/Informe_Final.pdf)
+- ¿Qué pasó en las cabeceras como Retiro, Once y Constitución? [Ver sección 4.1 del informe](Informe/Informe_Final.pdf)
+
+Leer el [informe completo](Informe/Informe_Final.pdf), ver el [anexo con más figuras](Anexo/Anexo-1.pdf) o la [explicación de cada gráfico](Graficos/Leeme.md).
+
+Fuente de los gráficos: [Informe_Final.pdf](Informe/Informe_Final.pdf). Datos: SBASE / Gobierno de la Ciudad de Buenos Aires.
 
 **Documentos:**
 
